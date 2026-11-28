@@ -8,6 +8,7 @@ import { build } from 'esbuild'
 import { Miniflare } from 'miniflare'
 
 if (!process.env.SYNC_TEST_SECRET) throw new Error('SYNC_TEST_SECRET is required')
+if (!process.env.SYNC_SERVICE_ROLE_KEY) throw new Error('SYNC_SERVICE_ROLE_KEY is required')
 if (!/^[0-9a-f]{64,}$/.test(process.env.SYNC_TEST_SECRET))
    throw new Error('SYNC_TEST_SECRET must be at least 32 random bytes encoded as hex')
 const keySeed = spawnSync(
@@ -53,6 +54,7 @@ const options = {
       TEST_CONTROL_SECRET: process.env.SYNC_TEST_SECRET,
       SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://127.0.0.1:54321',
       SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+      SUPABASE_SERVICE_ROLE_KEY: process.env.SYNC_SERVICE_ROLE_KEY,
       APP_ORIGIN: process.env.APP_ORIGIN ?? 'http://127.0.0.1:3102',
       SESSION_LEASE_MS: process.env.SESSION_LEASE_MS ?? '60000',
    },

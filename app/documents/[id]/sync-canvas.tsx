@@ -37,6 +37,7 @@ import { ObjectTools } from './object-tools'
 export type DocumentWorkspace = {
    title: string
    heading: ReactNode
+   role: 'owner' | 'editor'
    onShare: () => void
    userName: string
    isSharing: boolean
@@ -51,12 +52,12 @@ const shapeUtils = [...defaultShapeUtils, ...architectureShapeUtils]
 type Checkpoint = {
    generation: number
    revision: number
-   snapshot: { store: SerializedStore<TLRecord> }
+   snapshot: { store: SerializedStore<TLRecord>; schema: unknown }
 }
 type MilestoneResponse = {
    id: string
    documentId: string
-   kind: 'milestone'
+   kind: 'automatic' | 'milestone' | 'pre-restore'
    name: string
    createdBy: string
    createdAt: string
@@ -78,6 +79,8 @@ function CanvasControls({
    connectionStatus,
    confirm,
    onConfirmed,
+   onRestoreCompleted,
+   generationNotice,
    workspace,
    roomURL,
    accessToken,
@@ -88,6 +91,8 @@ function CanvasControls({
    connectionStatus: string
    confirm: (signal: AbortSignal) => Promise<Checkpoint>
    onConfirmed: (store: SerializedStore<TLRecord>) => void
+   onRestoreCompleted: (generation: number) => void
+   generationNotice: string
    roomURL: string
    accessToken: MutableRefObject<string>
 }) {
@@ -123,9 +128,15 @@ function CanvasControls({
    const [error, setError] = useState(false)
    const [retry, setRetry] = useState(0)
    const [milestones, setMilestones] = useState<MilestoneResponse[]>([])
+   const [automaticSnapshotStatus, setAutomaticSnapshotStatus] = useState<{
+      status: 'saved' | 'pending' | 'retrying'
+      nextAttemptAt: number | null
+   }>({ status: 'saved', nextAttemptAt: null })
    const [milestoneError, setMilestoneError] = useState('')
    const [milestonePending, setMilestonePending] = useState(false)
+   const [restorePending, setRestorePending] = useState(false)
    const milestoneOperationIds = useRef(new Map<string, string>())
+   const restoreOperationIds = useRef(new Map<string, string>())
    const confirmed = checkpoint !== null && isEqual(canvasRecords, checkpoint.snapshot.store)
    // biome-ignore lint/correctness/useExhaustiveDependencies: Each document edit or retry must cancel stale checkpoint requests and restart confirmation.
    useEffect(() => {
@@ -163,6 +174,10 @@ function CanvasControls({
          })
          if (!response.ok) throw new Error('無法載入歷史版本')
          const result = (await response.json()) as {
+            automaticSnapshot?: {
+               status?: 'saved' | 'pending' | 'retrying'
+               nextAttemptAt?: number | null
+            }
             versions?: Array<
                Omit<MilestoneResponse, 'snapshot'> & {
                   document_id?: string
@@ -171,12 +186,17 @@ function CanvasControls({
                }
             >
          }
+         setAutomaticSnapshotStatus({
+            status: result.automaticSnapshot?.status ?? 'saved',
+            nextAttemptAt: result.automaticSnapshot?.nextAttemptAt ?? null,
+         })
          setMilestones(
             (result.versions ?? []).map((version) => ({
                ...version,
+               kind: version.kind ?? 'milestone',
                documentId: version.documentId ?? version.document_id ?? documentId,
                createdAt: version.createdAt ?? version.created_at ?? '',
-               createdBy: version.createdBy ?? version.created_by ?? '',
+               createdBy: String(version.createdBy ?? version.created_by ?? ''),
                snapshot: { store: {} as SerializedStore<TLRecord>, schema: null },
             })),
          )
@@ -192,6 +212,15 @@ function CanvasControls({
             setMilestoneError(error instanceof Error ? error.message : '無法載入歷史版本')
       })
       return () => controller.abort()
+   }, [connectionStatus, refreshMilestones])
+   useEffect(() => {
+      if (connectionStatus !== 'online') return
+      const timer = setInterval(() => {
+         void refreshMilestones().catch((error: unknown) =>
+            setMilestoneError(error instanceof Error ? error.message : '無法載入歷史版本'),
+         )
+      }, 5000)
+      return () => clearInterval(timer)
    }, [connectionStatus, refreshMilestones])
    const createMilestone = useCallback(
       async (name: string) => {
@@ -240,6 +269,62 @@ function CanvasControls({
       },
       [accessToken, confirmed, roomURL],
    )
+   const restoreVersion = useCallback(
+      async (versionId: string) => {
+         if (!confirmed) throw new Error('目前畫布尚未確認保存，請稍候再還原。')
+         const operationId = restoreOperationIds.current.get(versionId) ?? crypto.randomUUID()
+         restoreOperationIds.current.set(versionId, operationId)
+         setRestorePending(true)
+         setMilestoneError('')
+         try {
+            const response = await fetch(`${roomURL}/restore`, {
+               method: 'POST',
+               headers: {
+                  Authorization: `Bearer ${accessToken.current}`,
+                  'Content-Type': 'application/json',
+               },
+               cache: 'no-store',
+               body: JSON.stringify({ versionId, operationId }),
+            })
+            if (response.status === 409) {
+               const failure = (await response.json().catch(() => null)) as {
+                  error?: string
+               } | null
+               if (failure?.error === 'RESTORE_BUSY')
+                  throw new Error('另一項還原正在進行，請稍後重試。')
+               if (failure?.error === 'RESTORE_FAILED') {
+                  restoreOperationIds.current.delete(versionId)
+                  throw new Error('還原前快照未能保存，目前畫布未變更。請確認後重新還原。')
+               }
+               if (failure?.error === 'VERSION_LIMIT')
+                  throw new Error('還原前快照配額已滿，請稍後再試。')
+               if (failure?.error === 'SNAPSHOT_INCOMPATIBLE')
+                  throw new Error('此版本使用不相容的畫布 schema，無法還原。')
+               throw new Error('畫布世代已變更，請重新載入後重試。')
+            }
+            if (response.status === 410) {
+               restoreOperationIds.current.delete(versionId)
+               await refreshMilestones()
+               throw new Error('此版本已清理，無法還原。請重新整理版本清單。')
+            }
+            if (response.status === 404)
+               throw new Error('找不到此版本或還原操作。請重新整理版本清單。')
+            if (!response.ok) throw new Error('還原狀態尚未確認；請重試以查回相同操作結果。')
+            const result = (await response.json()) as {
+               generation?: unknown
+               status?: string
+            }
+            if (result.status !== 'succeeded' || !Number.isSafeInteger(result.generation))
+               throw new Error('還原仍在恢復中；請重試以查回相同操作結果。')
+            restoreOperationIds.current.delete(versionId)
+            onRestoreCompleted(result.generation as number)
+            await refreshMilestones()
+         } finally {
+            setRestorePending(false)
+         }
+      },
+      [accessToken, confirmed, onRestoreCompleted, refreshMilestones, roomURL],
+   )
    const getMilestone = useCallback(
       async (id: string) => {
          const response = await fetch(`${roomURL}/versions?id=${encodeURIComponent(id)}`, {
@@ -257,8 +342,10 @@ function CanvasControls({
                   : '畫布世代已變更，請重新載入文件後重試。',
             )
          }
-         if (response.status === 404 || response.status === 410)
+         if (response.status === 404 || response.status === 410) {
+            await refreshMilestones()
             throw new Error('此版本已清理或不存在，請重新整理版本清單。')
+         }
          if (!response.ok) throw new Error('無法載入歷史版本，請重試。')
          const version = (await response.json()) as MilestoneResponse
          if (version.documentId !== documentId || version.sdkVersion !== '5.5.2')
@@ -267,7 +354,7 @@ function CanvasControls({
             typeof import('tldraw').getSnapshot
          >['document']
       },
-      [accessToken, documentId, roomURL],
+      [accessToken, documentId, refreshMilestones, roomURL],
    )
    return (
       <SyncedWorkspaceUi
@@ -296,6 +383,10 @@ function CanvasControls({
          }))}
          createMilestone={createMilestone}
          getMilestone={getMilestone}
+         restoreVersion={restoreVersion}
+         automaticSnapshotStatus={automaticSnapshotStatus}
+         canRestore={workspace.role === 'owner'}
+         restorePending={restorePending}
          milestonePending={milestonePending}
          milestoneCanCreate={confirmed}
          milestoneError={milestoneError}
@@ -313,6 +404,7 @@ function CanvasControls({
                          ? '已確認持久化'
                          : '尚未確認保存'}
                </output>
+               {generationNotice && <output aria-label='畫布還原狀態'>{generationNotice}</output>}
                {error && (
                   <button type='button' onClick={() => setRetry((value) => value + 1)}>
                      重試保存
@@ -588,11 +680,16 @@ function ConnectedCanvas({
    const token = useRef('')
    const editorRef = useRef<Editor | null>(null)
    const generation = useRef<number | null>(null)
+   const expectedGeneration = useRef<number | null>(null)
    const confirmedRecords = useRef<SerializedStore<TLRecord> | null>(null)
    const reconnectPaused = useRef(false)
    const [retained, setRetained] = useState<RetainedContent | null>(null)
+   const [generationNotice, setGenerationNotice] = useState('')
    const rememberConfirmed = useCallback((store: SerializedStore<TLRecord>) => {
       confirmedRecords.current = store
+   }, [])
+   const rememberRestoreGeneration = useCallback((nextGeneration: number) => {
+      expectedGeneration.current = nextGeneration
    }, [])
    const pauseForRetainedChanges = useCallback(
       (reason: RetainedContent['reason'], currentGeneration: number | null) => {
@@ -600,9 +697,7 @@ function ConnectedCanvas({
          if (!editor) return false
          const records = editor.store.serialize('document')
          const hasPendingChanges =
-            reason === 'generation' ||
-            confirmedRecords.current === null ||
-            !isEqual(records, confirmedRecords.current)
+            confirmedRecords.current === null || !isEqual(records, confirmedRecords.current)
          if (!hasPendingChanges) return false
          setRetained({
             documentId,
@@ -620,6 +715,31 @@ function ConnectedCanvas({
    )
    const base = process.env.NEXT_PUBLIC_SYNC_URL
    const roomURL = `${base}/documents/${encodeURIComponent(documentId)}`
+   const reloadAuthoritativeGeneration = useCallback(
+      async (nextGeneration: number) => {
+         const editor = editorRef.current
+         if (!editor) throw new Error('畫布尚未準備好重新載入')
+         const headers: Record<string, string> = viewer
+            ? { 'X-Share-Token': shareToken }
+            : { Authorization: `Bearer ${token.current}` }
+         const response = await fetch(`${roomURL}/checkpoint`, {
+            method: 'POST',
+            headers,
+            cache: 'no-store',
+         })
+         if (!response.ok) throw new Error('無法載入還原後的畫布')
+         const checkpoint = (await response.json()) as Checkpoint
+         if (checkpoint.generation !== nextGeneration)
+            throw new Error('畫布世代仍在變更，請重試連線')
+         const initiatedHere = expectedGeneration.current === nextGeneration
+         editor.loadSnapshot(checkpoint.snapshot as TLStoreSnapshot)
+         confirmedRecords.current = checkpoint.snapshot.store
+         generation.current = nextGeneration
+         expectedGeneration.current = null
+         setGenerationNotice(initiatedHere ? '版本已還原並載入新畫布' : '文件已還原，已載入新世代')
+      },
+      [roomURL, shareToken, viewer],
+   )
    const uri = useCallback(async () => {
       const pause = () => new Promise<string>(() => {})
       if (reconnectPaused.current) return pause()
@@ -640,9 +760,18 @@ function ConnectedCanvas({
             throw new Error('無效的畫布連線資格')
          const nextGeneration = session.generation as number
          if (generation.current !== null && generation.current !== nextGeneration) {
-            pauseForRetainedChanges('generation', nextGeneration)
-            if (reconnectPaused.current) return pause()
-            throw new Error('畫布世代已變更')
+            const editor = editorRef.current
+            const hasPendingChanges =
+               !viewer &&
+               editor !== null &&
+               (confirmedRecords.current === null ||
+                  !isEqual(editor.store.serialize('document'), confirmedRecords.current))
+            if (hasPendingChanges) {
+               pauseForRetainedChanges('generation', nextGeneration)
+               if (reconnectPaused.current) return pause()
+            } else {
+               await reloadAuthoritativeGeneration(nextGeneration)
+            }
          }
          generation.current = nextGeneration
          setReadOnly(viewerTicket)
@@ -691,7 +820,14 @@ function ConnectedCanvas({
          throw new Error('無法取得畫布連線資格')
       }
       return acceptTicket(issued, false)
-   }, [documentId, pauseForRetainedChanges, roomURL, shareToken, viewer])
+   }, [
+      documentId,
+      pauseForRetainedChanges,
+      reloadAuthoritativeGeneration,
+      roomURL,
+      shareToken,
+      viewer,
+   ])
    const confirm = useCallback(
       async (signal: AbortSignal): Promise<Checkpoint> => {
          const response = await fetch(`${roomURL}/checkpoint`, {
@@ -754,6 +890,8 @@ function ConnectedCanvas({
                      connectionStatus={store.connectionStatus}
                      confirm={confirm}
                      onConfirmed={rememberConfirmed}
+                     onRestoreCompleted={rememberRestoreGeneration}
+                     generationNotice={generationNotice}
                      roomURL={roomURL}
                      accessToken={token}
                   />
@@ -883,7 +1021,10 @@ function ViewerCanvasControls({
          (result.versions ?? []).map((item) => ({
             id: String(item.id),
             documentId: String(item.document_id ?? item.documentId ?? documentId),
-            kind: 'milestone',
+            kind:
+               item.kind === 'automatic' || item.kind === 'pre-restore' || item.kind === 'milestone'
+                  ? item.kind
+                  : 'milestone',
             name: String(item.name),
             createdBy: String(item.created_by ?? item.createdBy ?? ''),
             createdAt: String(item.created_at ?? item.createdAt ?? ''),
@@ -923,8 +1064,11 @@ function ViewerCanvasControls({
                   : '畫布世代已變更，請重新載入文件後重試。',
             )
          }
-         if (response.status === 404 || response.status === 410)
+         if (response.status === 404 || response.status === 410) {
+            setSelectedVersion(null)
+            await loadVersions()
             throw new Error('此版本已清理或不存在。')
+         }
          if (!response.ok) throw new Error('無法載入歷史版本')
          const version = (await response.json()) as MilestoneResponse
          if (version.documentId !== documentId || version.sdkVersion !== '5.5.2')
@@ -1027,6 +1171,20 @@ function ViewerCanvasControls({
                   }}
                >
                   下載待同步內容
+               </button>
+               <button
+                  type='button'
+                  className='secondary-button'
+                  onClick={() => {
+                     if (
+                        window.confirm(
+                           '重新載入會捨棄此頁尚未同步的修改。若要保留，請先下載待同步內容。要捨棄並重新載入嗎？',
+                        )
+                     )
+                        window.location.reload()
+                  }}
+               >
+                  捨棄待同步內容並重新載入
                </button>
             </section>
          )}

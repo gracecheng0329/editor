@@ -1180,6 +1180,28 @@ kbd {
    text-align: left;
    border-radius: 7px;
 }
+
+.version-entry {
+   display: flex;
+   align-items: stretch;
+   gap: 6px;
+}
+
+.version-entry > .version-item {
+   flex: 1;
+   min-width: 0;
+}
+
+.version-restore-button {
+   flex: none;
+   align-self: center;
+   min-height: 38px;
+}
+
+.version-save-status {
+   color: var(--muted-foreground);
+   font-size: 12px;
+}
 .version-item:hover {
    background: #faf6ff;
 }

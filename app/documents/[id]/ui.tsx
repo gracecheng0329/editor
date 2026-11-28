@@ -86,6 +86,7 @@ export function DocumentShell({ id, userName }: { id: string; userName: string }
             id={id}
             workspace={{
                title: document.title,
+               role: document.role,
                isSharing: sharing,
                userName,
                heading: (

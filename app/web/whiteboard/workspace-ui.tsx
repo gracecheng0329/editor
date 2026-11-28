@@ -81,6 +81,7 @@ type Milestone = {
    id: string
    name: string
    date: string
+   kind?: 'automatic' | 'milestone' | 'pre-restore'
    document: ReturnType<typeof getSnapshot>['document']
    source?: 'cloud' | 'local'
    createdBy?: string
@@ -212,6 +213,13 @@ export type SyncedWorkspaceProps = {
    milestones?: Milestone[]
    createMilestone?: (name: string) => Promise<void>
    getMilestone?: (id: string) => Promise<Milestone['document']>
+   restoreVersion?: (id: string) => Promise<void>
+   automaticSnapshotStatus?: {
+      status: 'saved' | 'pending' | 'retrying'
+      nextAttemptAt: number | null
+   }
+   canRestore?: boolean
+   restorePending?: boolean
    milestonePending?: boolean
    milestoneCanCreate?: boolean
    milestoneError?: string
@@ -304,6 +312,7 @@ const WorkspaceChrome = track(function WorkspaceChrome({
    const [preview, setPreview] = useState<Milestone | null>(null)
    const [loadingMilestone, setLoadingMilestone] = useState('')
    const [milestoneLoadError, setMilestoneLoadError] = useState('')
+   const [restoringVersionId, setRestoringVersionId] = useState('')
    const [notice, setNotice] = useState('')
    const [fileMenu, setFileMenu] = useState(false)
    useEffect(() => {
@@ -515,6 +524,27 @@ const WorkspaceChrome = track(function WorkspaceChrome({
       setMilestones?.((current) => [version, ...current])
       setMilestoneName('')
       setNotice('已建立本機里程碑，可唯讀預覽')
+   }
+
+   async function restoreMilestone(milestone: Milestone) {
+      if (!remote?.restoreVersion || !remote.canRestore) return
+      const accepted = window.confirm(
+         '還原「' +
+            milestone.name +
+            '」將以此版本取代目前畫布。系統會先保存還原前快照，協作者會切換至新畫布。要繼續嗎？',
+      )
+      if (!accepted) return
+      setRestoringVersionId(milestone.id)
+      setMilestoneLoadError('')
+      try {
+         await remote.restoreVersion(milestone.id)
+         setPreview(null)
+         setNotice('已還原版本並載入新畫布')
+      } catch (error) {
+         setMilestoneLoadError(error instanceof Error ? error.message : '還原失敗，請重試。')
+      } finally {
+         setRestoringVersionId('')
+      }
    }
 
    function fitCanvas() {
@@ -943,45 +973,79 @@ const WorkspaceChrome = track(function WorkspaceChrome({
                               : '待同步修改不會納入版本；請先等保存狀態顯示已確認持久化。'}
                         </p>
                         {remote.milestoneError && <p role='alert'>{remote.milestoneError}</p>}
+                        {remote.automaticSnapshotStatus?.status === 'retrying' && (
+                           <p className='version-save-status' role='status'>
+                              版本保存失敗，將於{' '}
+                              {remote.automaticSnapshotStatus.nextAttemptAt
+                                 ? new Date(
+                                      remote.automaticSnapshotStatus.nextAttemptAt,
+                                   ).toLocaleTimeString('zh-TW')
+                                 : '稍後'}{' '}
+                              重試。
+                           </p>
+                        )}
+                        {remote.automaticSnapshotStatus?.status === 'pending' && (
+                           <p className='version-save-status' role='status'>
+                              自動快照排程中。
+                           </p>
+                        )}
                         <div className='version-list'>
                            {milestones.map((milestone) => (
-                              <button
-                                 type='button'
-                                 className='version-item'
-                                 key={milestone.id}
-                                 disabled={loadingMilestone === milestone.id}
-                                 onClick={async () => {
-                                    setMilestoneLoadError('')
-                                    if (milestone.source === 'cloud' && remote.getMilestone) {
-                                       setLoadingMilestone(milestone.id)
-                                       try {
-                                          const document = await remote.getMilestone(milestone.id)
-                                          setPreview({ ...milestone, document })
-                                       } catch (error) {
-                                          setMilestoneLoadError(
-                                             error instanceof Error
-                                                ? error.message
-                                                : '無法預覽此版本',
-                                          )
-                                       } finally {
-                                          setLoadingMilestone('')
-                                       }
-                                    } else setPreview(milestone)
-                                 }}
-                              >
-                                 <span className='version-dot' />
-                                 <span>
-                                    <strong>{milestone.name}</strong>
-                                    <small>
-                                       {new Date(milestone.date).toLocaleString('zh-TW')} · 修訂{' '}
-                                       {milestone.revision ?? '—'}
-                                    </small>
-                                 </span>
-                                 <Eye size={17} />
-                              </button>
+                              <div className='version-entry' key={milestone.id}>
+                                 <button
+                                    type='button'
+                                    className='version-item'
+                                    disabled={loadingMilestone === milestone.id}
+                                    onClick={async () => {
+                                       setMilestoneLoadError('')
+                                       if (milestone.source === 'cloud' && remote.getMilestone) {
+                                          setLoadingMilestone(milestone.id)
+                                          try {
+                                             const document = await remote.getMilestone(
+                                                milestone.id,
+                                             )
+                                             setPreview({ ...milestone, document })
+                                          } catch (error) {
+                                             setMilestoneLoadError(
+                                                error instanceof Error
+                                                   ? error.message
+                                                   : '無法預覽此版本',
+                                             )
+                                          } finally {
+                                             setLoadingMilestone('')
+                                          }
+                                       } else setPreview(milestone)
+                                    }}
+                                 >
+                                    <span className='version-dot' />
+                                    <span>
+                                       <strong>{milestone.name}</strong>
+                                       <small>
+                                          {new Date(milestone.date).toLocaleString('zh-TW')} · 修訂{' '}
+                                          {milestone.revision ?? '—'}
+                                       </small>
+                                    </span>
+                                    <Eye size={17} />
+                                 </button>
+                                 {remote.canRestore && remote.restoreVersion && (
+                                    <button
+                                       type='button'
+                                       className='secondary-button version-restore-button'
+                                       aria-label={`還原 ${milestone.name}`}
+                                       disabled={Boolean(
+                                          restoringVersionId || remote.restorePending,
+                                       )}
+                                       onClick={() => void restoreMilestone(milestone)}
+                                    >
+                                       {restoringVersionId === milestone.id || remote.restorePending
+                                          ? '還原中…'
+                                          : '還原'}
+                                    </button>
+                                 )}
+                              </div>
                            ))}
                            {!milestones.length && (
-                              <p className='muted centered'>尚未建立里程碑版本</p>
+                              <p className='muted centered'>尚未保存版本快照</p>
                            )}
                            {milestoneLoadError && <p role='alert'>{milestoneLoadError}</p>}
                         </div>

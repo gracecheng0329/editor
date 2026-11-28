@@ -22,6 +22,7 @@ export default defineConfig({
          timeout: 60000,
          env: {
             SYNC_TEST_SECRET: process.env.SYNC_TEST_SECRET,
+            SYNC_SERVICE_ROLE_KEY: credentials.serviceKey,
             NEXT_PUBLIC_SUPABASE_ANON_KEY: credentials.anonKey,
             SESSION_LEASE_MS: process.env.S2_TEST_SESSION_LEASE_MS ?? '60000',
          },
