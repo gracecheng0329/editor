@@ -1,0 +1,566 @@
+{
+  "date": "2026-11-29T13:57:43.103Z",
+  "mode": "local-services",
+  "frontendMode": "production-build",
+  "appOrigin": "http://127.0.0.1:3102",
+  "workerOrigin": "http://127.0.0.1:8789",
+  "appCommit": "fa49c0435abed2b8c081fbc254ddecc54fac715a",
+  "workerVersion": "local-workerd",
+  "regions": "local workerd/SQLite and Supabase containers",
+  "network": "loopback; no throttling; no WAN",
+  "browser": "158.0.8127.37",
+  "node": "v24.18.0",
+  "cpu": "Apple M5",
+  "cores": 10,
+  "memoryGiB": 24,
+  "packages": {
+    "next": "16.4.5",
+    "react": "19.3.0",
+    "tldraw": "5.5.2",
+    "@tldraw/sync": "5.5.2",
+    "@supabase/supabase-js": "2.118.0"
+  },
+  "completed": false,
+  "operationWindowMs": 300000.764792,
+  "convergenceMs": 685.2885830000159,
+  "reloaded": false,
+  "errors": [
+    "Round 82, canvas session 0: deadline or service contract failed",
+    "Round 83, canvas session 1: deadline or service contract failed",
+    "Round 202, canvas session 0: deadline or service contract failed",
+    "Round 204, canvas session 1: deadline or service contract failed",
+    "Round 265, canvas session 0: deadline or service contract failed",
+    "Round 281, canvas session 1: deadline or service contract failed",
+    "Round 290, comment session 2: deadline or service contract failed"
+  ],
+  "failures": [
+    "Round 82, canvas session 0: deadline or service contract failed",
+    "Round 83, canvas session 1: deadline or service contract failed",
+    "Round 202, canvas session 0: deadline or service contract failed",
+    "Round 204, canvas session 1: deadline or service contract failed",
+    "Round 265, canvas session 0: deadline or service contract failed",
+    "Round 281, canvas session 1: deadline or service contract failed",
+    "Round 290, comment session 2: deadline or service contract failed",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: visibility exceeded two seconds",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: visibility exceeded two seconds",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: visibility exceeded two seconds",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: visibility exceeded two seconds",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: visibility exceeded two seconds",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: visibility exceeded two seconds",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "canvas: missed cadence",
+    "comments: visibility exceeded two seconds",
+    "Persistence after reload unverified"
+  ],
+  "workload": {
+    "sessions": 5,
+    "identities": 2,
+    "nodes": 300,
+    "connections": 100,
+    "strokes": 100,
+    "durationSeconds": 300
+  },
+  "commentObservation": "public API writes; actual discussion DOM in all five contexts",
+  "operations": {
+    "samples": 1500,
+    "missedDeadline": [
+      {
+        "session": 0,
+        "round": 82
+      },
+      {
+        "session": 1,
+        "round": 83
+      },
+      {
+        "session": 0,
+        "round": 202
+      },
+      {
+        "session": 1,
+        "round": 204
+      },
+      {
+        "session": 0,
+        "round": 265
+      },
+      {
+        "session": 1,
+        "round": 281
+      }
+    ],
+    "missedCadence": [
+      {
+        "session": 0,
+        "round": 9,
+        "startedMs": 8999.837958999997
+      },
+      {
+        "session": 0,
+        "round": 22,
+        "startedMs": 21999.519374999996
+      },
+      {
+        "session": 0,
+        "round": 23,
+        "startedMs": 22999.506875
+      },
+      {
+        "session": 0,
+        "round": 32,
+        "startedMs": 31999.503208999995
+      },
+      {
+        "session": 0,
+        "round": 43,
+        "startedMs": 42999.80375
+      },
+      {
+        "session": 0,
+        "round": 45,
+        "startedMs": 44999.88858399999
+      },
+      {
+        "session": 0,
+        "round": 46,
+        "startedMs": 45998.921083999994
+      },
+      {
+        "session": 0,
+        "round": 51,
+        "startedMs": 50999.474708999995
+      },
+      {
+        "session": 0,
+        "round": 56,
+        "startedMs": 55999.86887499999
+      },
+      {
+        "session": 0,
+        "round": 57,
+        "startedMs": 56999.730625000004
+      },
+      {
+        "session": 0,
+        "round": 58,
+        "startedMs": 57998.947374999996
+      },
+      {
+        "session": 0,
+        "round": 61,
+        "startedMs": 60999.791124999996
+      },
+      {
+        "session": 0,
+        "round": 62,
+        "startedMs": 61999.075625000005
+      },
+      {
+        "session": 1,
+        "round": 62,
+        "startedMs": 61999.749667000004
+      },
+      {
+        "session": 0,
+        "round": 82,
+        "startedMs": 81999.221625
+      },
+      {
+        "session": 0,
+        "round": 83,
+        "startedMs": 82998.45670899999
+      },
+      {
+        "session": 1,
+        "round": 83,
+        "startedMs": 82999.782125
+      },
+      {
+        "session": 0,
+        "round": 84,
+        "startedMs": 83999.87950000001
+      },
+      {
+        "session": 0,
+        "round": 85,
+        "startedMs": 84999.76795899999
+      },
+      {
+        "session": 0,
+        "round": 87,
+        "startedMs": 86999.806167
+      },
+      {
+        "session": 0,
+        "round": 103,
+        "startedMs": 102999.09174999999
+      },
+      {
+        "session": 1,
+        "round": 103,
+        "startedMs": 102999.885625
+      },
+      {
+        "session": 0,
+        "round": 110,
+        "startedMs": 109999.215084
+      },
+      {
+        "session": 0,
+        "round": 114,
+        "startedMs": 113999.92041699999
+      },
+      {
+        "session": 0,
+        "round": 116,
+        "startedMs": 115999.96233399998
+      },
+      {
+        "session": 0,
+        "round": 119,
+        "startedMs": 118999.15770899999
+      },
+      {
+        "session": 0,
+        "round": 121,
+        "startedMs": 120999.67854199998
+      },
+      {
+        "session": 0,
+        "round": 122,
+        "startedMs": 121999.908084
+      },
+      {
+        "session": 0,
+        "round": 126,
+        "startedMs": 125999.875042
+      },
+      {
+        "session": 0,
+        "round": 128,
+        "startedMs": 127999.79345899998
+      },
+      {
+        "session": 0,
+        "round": 131,
+        "startedMs": 130999.79379199998
+      },
+      {
+        "session": 0,
+        "round": 141,
+        "startedMs": 140999.28879199998
+      },
+      {
+        "session": 0,
+        "round": 145,
+        "startedMs": 144999.266084
+      },
+      {
+        "session": 0,
+        "round": 161,
+        "startedMs": 160999.584584
+      },
+      {
+        "session": 0,
+        "round": 165,
+        "startedMs": 164999.549542
+      },
+      {
+        "session": 0,
+        "round": 168,
+        "startedMs": 167999.68404199998
+      },
+      {
+        "session": 0,
+        "round": 173,
+        "startedMs": 172999.925042
+      },
+      {
+        "session": 0,
+        "round": 176,
+        "startedMs": 175999.62245899998
+      },
+      {
+        "session": 0,
+        "round": 177,
+        "startedMs": 176999.92299999998
+      },
+      {
+        "session": 0,
+        "round": 179,
+        "startedMs": 178999.60825
+      },
+      {
+        "session": 0,
+        "round": 181,
+        "startedMs": 180999.987375
+      },
+      {
+        "session": 0,
+        "round": 187,
+        "startedMs": 186999.589584
+      },
+      {
+        "session": 0,
+        "round": 193,
+        "startedMs": 192999.556292
+      },
+      {
+        "session": 0,
+        "round": 201,
+        "startedMs": 200999.627125
+      },
+      {
+        "session": 0,
+        "round": 203,
+        "startedMs": 202998.58375
+      },
+      {
+        "session": 1,
+        "round": 203,
+        "startedMs": 202999.514584
+      },
+      {
+        "session": 2,
+        "round": 203,
+        "startedMs": 202999.925292
+      },
+      {
+        "session": 0,
+        "round": 204,
+        "startedMs": 203999.515209
+      },
+      {
+        "session": 0,
+        "round": 205,
+        "startedMs": 204999.98979199998
+      },
+      {
+        "session": 0,
+        "round": 206,
+        "startedMs": 205999.40620899998
+      },
+      {
+        "session": 0,
+        "round": 208,
+        "startedMs": 207999.96975
+      },
+      {
+        "session": 0,
+        "round": 211,
+        "startedMs": 210999.664292
+      },
+      {
+        "session": 0,
+        "round": 216,
+        "startedMs": 215999.82758399998
+      },
+      {
+        "session": 0,
+        "round": 221,
+        "startedMs": 220998.225792
+      },
+      {
+        "session": 0,
+        "round": 224,
+        "startedMs": 223999.73125
+      },
+      {
+        "session": 0,
+        "round": 229,
+        "startedMs": 228999.97212499997
+      },
+      {
+        "session": 0,
+        "round": 240,
+        "startedMs": 239998.235959
+      },
+      {
+        "session": 1,
+        "round": 240,
+        "startedMs": 239999.527459
+      },
+      {
+        "session": 0,
+        "round": 245,
+        "startedMs": 244999.90379199997
+      },
+      {
+        "session": 0,
+        "round": 246,
+        "startedMs": 245999.85204199998
+      },
+      {
+        "session": 0,
+        "round": 250,
+        "startedMs": 249999.10758399998
+      },
+      {
+        "session": 0,
+        "round": 251,
+        "startedMs": 250999.20429199998
+      },
+      {
+        "session": 0,
+        "round": 261,
+        "startedMs": 260999.794167
+      },
+      {
+        "session": 0,
+        "round": 262,
+        "startedMs": 261999.39704199997
+      },
+      {
+        "session": 0,
+        "round": 264,
+        "startedMs": 263999.966042
+      },
+      {
+        "session": 0,
+        "round": 265,
+        "startedMs": 264999.633042
+      },
+      {
+        "session": 0,
+        "round": 266,
+        "startedMs": 265999.911042
+      },
+      {
+        "session": 0,
+        "round": 271,
+        "startedMs": 270999.531334
+      },
+      {
+        "session": 0,
+        "round": 275,
+        "startedMs": 274999.43549999996
+      },
+      {
+        "session": 0,
+        "round": 276,
+        "startedMs": 275999.94141699997
+      },
+      {
+        "session": 0,
+        "round": 279,
+        "startedMs": 278999.871667
+      },
+      {
+        "session": 0,
+        "round": 280,
+        "startedMs": 279999.389834
+      },
+      {
+        "session": 0,
+        "round": 282,
+        "startedMs": 281999.834917
+      },
+      {
+        "session": 0,
+        "round": 292,
+        "startedMs": 291999.615292
+      },
+      {
+        "session": 0,
+        "round": 295,
+        "startedMs": 294999.964959
+      },
+      {
+        "session": 0,
+        "round": 298,
+        "startedMs": 297999.800917
+      }
+    ],
+    "maxObservedMs": 1574.2151670000167,
+    "p95ObservedMs": 880.3929170000483
+  },
+  "comments": {
+    "samples": 150,
+    "missedDeadline": [
+      {
+        "session": 2,
+        "round": 290
+      }
+    ],
+    "missedCadence": [],
+    "maxObservedMs": 1991.8233340000152,
+    "p95ObservedMs": 1896.7431670000078
+  },
+  "rawSha256": "91b6685c68dab06f132b83d81b057446e0824bfb820c716b24e7a9d1abc8b4b8",
+  "rawLocation": ".s2-remote/portfolio-load-full-failed.json",
+  "reloadLimitation": "DOM list insertion order changed after reload; this attempt cannot establish persistence. Comparison fixed separately; full load remains failed."
+}

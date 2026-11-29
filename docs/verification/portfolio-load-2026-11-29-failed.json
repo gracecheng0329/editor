@@ -1,0 +1,115 @@
+{
+  "date": "2026-11-29T13:48:25.250Z",
+  "mode": "local-services",
+  "frontendMode": "production-build",
+  "appOrigin": "http://127.0.0.1:3102",
+  "workerOrigin": "http://127.0.0.1:8789",
+  "appCommit": "fa49c0435abed2b8c081fbc254ddecc54fac715a",
+  "workerVersion": "local-workerd",
+  "regions": "local workerd/SQLite and Supabase containers",
+  "network": "loopback; no throttling; no WAN",
+  "browser": "158.0.8127.37",
+  "node": "v24.18.0",
+  "cpu": "Apple M5",
+  "cores": 10,
+  "memoryGiB": 24,
+  "packages": {
+    "next": "16.4.5",
+    "react": "19.3.0",
+    "tldraw": "5.5.2",
+    "@tldraw/sync": "5.5.2",
+    "@supabase/supabase-js": "2.118.0"
+  },
+  "completed": false,
+  "operationWindowMs": 0,
+  "operations": [
+    {
+      "session": 0,
+      "round": 0,
+      "startedMs": 0.12462499999674037,
+      "visibleMs": 174.0672909999994
+    },
+    {
+      "session": 1,
+      "round": 0,
+      "startedMs": 0.6885409999958938,
+      "visibleMs": 232.24654200000077
+    },
+    {
+      "session": 2,
+      "round": 0,
+      "startedMs": 1.3048750000016298,
+      "visibleMs": 182.3874999999971
+    },
+    {
+      "session": 3,
+      "round": 0,
+      "startedMs": 1.9113749999960419,
+      "visibleMs": 163.91891600000235
+    },
+    {
+      "session": 4,
+      "round": 0,
+      "startedMs": 2.2829579999961425,
+      "visibleMs": 230.68020800000522
+    }
+  ],
+  "comments": [
+    {
+      "session": 0,
+      "round": 0,
+      "startedMs": 2.646207999998296,
+      "visibleMs": null
+    },
+    {
+      "session": 1,
+      "round": 0,
+      "startedMs": 3.314790999997058,
+      "visibleMs": null
+    },
+    {
+      "session": 2,
+      "round": 0,
+      "startedMs": 3.893415999998979,
+      "visibleMs": null
+    },
+    {
+      "session": 3,
+      "round": 0,
+      "startedMs": 4.24462499999936,
+      "visibleMs": null
+    },
+    {
+      "session": 4,
+      "round": 0,
+      "startedMs": 4.5509579999998095,
+      "visibleMs": null
+    }
+  ],
+  "convergenceMs": null,
+  "reloaded": false,
+  "errors": [],
+  "failures": [
+    "Five-minute window incomplete",
+    "canvas: incomplete sample count",
+    "canvas: missing session/round",
+    "comments: incomplete sample count",
+    "comments: visibility exceeded two seconds",
+    "comments: visibility exceeded two seconds",
+    "comments: visibility exceeded two seconds",
+    "comments: visibility exceeded two seconds",
+    "comments: visibility exceeded two seconds",
+    "comments: missing session/round",
+    "Convergence exceeded five seconds",
+    "Persistence after reload unverified"
+  ],
+  "workload": {
+    "sessions": 5,
+    "identities": 2,
+    "nodes": 300,
+    "connections": 100,
+    "strokes": 100,
+    "durationSeconds": 300
+  },
+  "commentObservation": "public API writes; actual discussion DOM in all five contexts"
+}

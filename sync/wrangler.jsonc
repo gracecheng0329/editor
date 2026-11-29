@@ -10,6 +10,8 @@
       "SUPABASE_URL": "https://gnmaayjhlnrlqcpxkjjw.supabase.co",
       "VERSION_SIGNING_KEY_ID": "production"
    },
-   "secrets": { "required": ["VERSION_SIGNING_SECRET", "SUPABASE_SERVICE_ROLE_KEY"] },
+   "secrets": {
+      "required": ["ROOM_SIGNING_SECRET", "SUPABASE_ANON_KEY", "VERSION_SIGNING_SECRET", "SUPABASE_SERVICE_ROLE_KEY"]
+   },
    "observability": { "enabled": false }
 }

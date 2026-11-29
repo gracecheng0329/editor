@@ -55,7 +55,12 @@ test('Next.js UI entry points export a named component at the end of the module'
    }
 })
 
-for (const path of ['README.md', 'docs/frontend-guidelines.md', 'docs/next-coding-style.md']) {
+for (const path of [
+   'README.md',
+   'docs/frontend-guidelines.md',
+   'docs/next-coding-style.md',
+   'docs/verification/portfolio-acceptance.md',
+]) {
    test(`${path} has valid local documentation links`, () => {
       const markdown = readFileSync(join(root, path), 'utf8').replace(/```.*?```/gs, '')
       const missing = []
