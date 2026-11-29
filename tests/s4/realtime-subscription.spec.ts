@@ -3,8 +3,7 @@ import { expect, test } from '@playwright/test'
 import { registeredUser } from '../s1/sharing-fixtures'
 
 type User = Awaited<ReturnType<typeof registeredUser>>
-
-async function accessToken(user: User) {
+const accessToken = async (user: User) => {
    const session = await user.client.auth.getSession()
    expect(session.error).toBeNull()
    const token = session.data.session?.access_token
@@ -12,21 +11,22 @@ async function accessToken(user: User) {
    if (!token) throw new Error('Registered user is missing an access token')
    return token
 }
-
-async function content(
+const content = async (
    page: import('@playwright/test').Page,
    documentId: string,
    commentId: string,
-   options: { token?: string; shareToken?: string } = {},
-) {
+   options: {
+      token?: string
+      shareToken?: string
+   } = {},
+) => {
    const query = new URLSearchParams({ documentId, commentId })
    if (options.shareToken) query.set('shareToken', options.shareToken)
    return page.request.get(`/api/content?${query}`, {
       headers: options.token ? { Authorization: `Bearer ${options.token}` } : {},
    })
 }
-
-async function join(
+const join = async (
    page: import('@playwright/test').Page,
    input: {
       documentId: string
@@ -35,7 +35,7 @@ async function join(
       expired?: boolean
       expectedStatus?: 'SUBSCRIBED' | 'CHANNEL_ERROR'
    },
-) {
+) => {
    const result = await page.evaluate((value) => window.s4Realtime.join(value), input)
    if (result.status === 200)
       await expect(page.getByLabel('訂閱狀態')).toHaveText(input.expectedStatus ?? 'SUBSCRIBED', {
@@ -43,20 +43,18 @@ async function join(
       })
    return result
 }
-
-async function publish(
+const publish = async (
    page: import('@playwright/test').Page,
    token: string,
    documentId: string,
    commentId: string,
    body: string,
-) {
+) => {
    return page.request.post('/api/publish', {
       headers: { Authorization: `Bearer ${token}` },
       data: { documentId, commentId, body },
    })
 }
-
 test('private Broadcast authorizes share holders and stops revoked subscriptions within one minute', async ({
    browser,
 }) => {
@@ -77,7 +75,6 @@ test('private Broadcast authorizes share holders and stops revoked subscriptions
       expect(created.error).toBeNull()
       if (created.error || !created.data) throw new Error('Could not create probe document')
       documentId = created.data.id
-
       const share = await owner.client.rpc('set_document_share', {
          target_id: documentId,
          enable: true,
@@ -85,21 +82,18 @@ test('private Broadcast authorizes share holders and stops revoked subscriptions
       expect(share.error).toBeNull()
       expect(typeof share.data?.token).toBe('string')
       shareToken = share.data.token
-
       const grantEditor = await owner.client.rpc('set_document_editor', {
          target_id: documentId,
          editor_id: editor.id,
          enable: true,
       })
       expect(grantEditor.error).toBeNull()
-
       const ownerToken = await accessToken(owner)
       const editorToken = await accessToken(editor)
       const viewerToken = await accessToken(loggedViewer)
       const strangerToken = await accessToken(stranger)
       const commentId = randomUUID()
       const commentBody = 'private comment body controlled by the read endpoint'
-
       const open = async (token?: string) => {
          const context = await browser.newContext()
          contexts.push(context)
@@ -113,7 +107,6 @@ test('private Broadcast authorizes share holders and stops revoked subscriptions
       const anonymousViewerPage = await open()
       const loggedViewerPage = await open(viewerToken)
       const strangerPage = await open(strangerToken)
-
       const ownerTicket = await join(ownerPage, { documentId })
       const editorTicket = await join(editorPage, { documentId })
       const anonymousViewerTicket = await join(anonymousViewerPage, {
@@ -126,22 +119,19 @@ test('private Broadcast authorizes share holders and stops revoked subscriptions
       })
       expect([ownerTicket.status, editorTicket.status]).toEqual([200, 200])
       expect([anonymousViewerTicket.status, loggedViewerTicket.status]).toEqual([200, 200])
-      expect(ownerTicket.expiresAt).toBeGreaterThan(Date.now() + 200_000)
-      expect(editorTicket.expiresAt).toBeGreaterThan(Date.now() + 200_000)
-      expect(anonymousViewerTicket.expiresAt).toBeLessThanOrEqual(Date.now() + 45_000)
-      expect(loggedViewerTicket.expiresAt).toBeLessThanOrEqual(Date.now() + 45_000)
-
+      expect(ownerTicket.expiresAt).toBeGreaterThan(Date.now() + 200000)
+      expect(editorTicket.expiresAt).toBeGreaterThan(Date.now() + 200000)
+      expect(anonymousViewerTicket.expiresAt).toBeLessThanOrEqual(Date.now() + 45000)
+      expect(loggedViewerTicket.expiresAt).toBeLessThanOrEqual(Date.now() + 45000)
       const loginOnly = await strangerPage.request.post('/api/ticket', {
          headers: { Authorization: `Bearer ${strangerToken}` },
          data: { documentId },
       })
       expect(loginOnly.status()).toBe(403)
-
       const fakeDocument = await strangerPage.request.post('/api/ticket', {
          data: { documentId: randomUUID(), shareToken },
       })
       expect(fakeDocument.status()).toBe(403)
-
       const crossDocumentPage = await open()
       const crossDocument = await join(crossDocumentPage, {
          documentId,
@@ -153,7 +143,6 @@ test('private Broadcast authorizes share holders and stops revoked subscriptions
       await expect(crossDocumentPage.getByLabel('訂閱狀態')).toHaveText('CHANNEL_ERROR', {
          timeout: 15000,
       })
-
       const expiredPage = await open()
       const expiredTicket = await join(expiredPage, {
          documentId,
@@ -165,12 +154,10 @@ test('private Broadcast authorizes share holders and stops revoked subscriptions
       await expect(expiredPage.getByLabel('訂閱狀態')).toHaveText('CHANNEL_ERROR', {
          timeout: 15000,
       })
-
       const published = await publish(ownerPage, ownerToken, documentId, commentId, commentBody)
       expect(published.status()).toBe(200)
       for (const page of [ownerPage, editorPage, anonymousViewerPage, loggedViewerPage])
          await expect(page.getByLabel('收到的事件')).toContainText(commentId)
-
       for (const [page, token, viewer] of [
          [ownerPage, ownerToken, undefined],
          [editorPage, editorToken, undefined],
@@ -184,7 +171,6 @@ test('private Broadcast authorizes share holders and stops revoked subscriptions
          expect(response.status()).toBe(200)
          expect((await response.json()).body).toBe(commentBody)
       }
-
       for (const page of [ownerPage, editorPage, anonymousViewerPage, loggedViewerPage]) {
          const eventText = await page.getByLabel('收到的事件').locator('li').first().textContent()
          expect(eventText).not.toBeNull()
@@ -193,14 +179,12 @@ test('private Broadcast authorizes share holders and stops revoked subscriptions
          expect(event).toEqual({ id: commentId, revision: 1 })
          expect(JSON.stringify(event)).not.toContain(commentBody)
       }
-
       const revokeStartedAt = Date.now()
       const revoke = await owner.client.rpc('set_document_share', {
          target_id: documentId,
          enable: false,
       })
       expect(revoke.error).toBeNull()
-
       for (const [page, token] of [
          [anonymousViewerPage, undefined],
          [loggedViewerPage, viewerToken],
@@ -219,7 +203,6 @@ test('private Broadcast authorizes share holders and stops revoked subscriptions
          [editorPage, editorToken],
       ] as const)
          expect((await content(page, documentId, commentId, { token })).status()).toBe(200)
-
       const postRevokeId = randomUUID()
       const postRevoke = await publish(
          ownerPage,
@@ -231,7 +214,6 @@ test('private Broadcast authorizes share holders and stops revoked subscriptions
       expect(postRevoke.status()).toBe(200)
       for (const page of [ownerPage, editorPage])
          await expect(page.getByLabel('收到的事件')).toContainText(postRevokeId)
-
       const anonymousExpiry = anonymousViewerTicket.expiresAt
       const loggedViewerExpiry = loggedViewerTicket.expiresAt
       expect(anonymousExpiry).toBeDefined()
@@ -242,17 +224,16 @@ test('private Broadcast authorizes share holders and stops revoked subscriptions
       for (const page of [anonymousViewerPage, loggedViewerPage]) {
          await expect
             .poll(() => page.evaluate(() => window.s4Realtime.state().closedAt), {
-               timeout: 60_000,
+               timeout: 60000,
                intervals: [250, 500, 1000],
             })
             .toBeGreaterThan(0)
          const closedAt = await page.evaluate(() => window.s4Realtime.state().closedAt)
          expect(closedAt).not.toBeNull()
          if (closedAt === null) throw new Error('Viewer Realtime channel did not close')
-         expect(closedAt - revokeStartedAt).toBeLessThanOrEqual(60_000)
-         expect(closedAt).toBeLessThanOrEqual(Math.max(...expiries) + 15_000)
+         expect(closedAt - revokeStartedAt).toBeLessThanOrEqual(60000)
+         expect(closedAt).toBeLessThanOrEqual(Math.max(...expiries) + 15000)
       }
-
       const finalId = randomUUID()
       const finalBroadcast = await publish(
          ownerPage,

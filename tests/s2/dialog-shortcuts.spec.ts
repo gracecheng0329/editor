@@ -23,3 +23,17 @@ test('the sharing dialog keeps Delete away from the selected canvas node', async
    const records = Object.values(await checkpointRecords(alice))
    expect(records.filter((record) => record.typeName === 'shape')).toHaveLength(1)
 })
+
+test('IME composition keeps Escape from closing a dialog', async ({ participants: { alice } }) => {
+   await alice.getByRole('button', { name: '分享', exact: true }).click()
+   const dialog = alice.getByRole('dialog', { name: '分享與編輯者' })
+   await expect(dialog).toBeVisible()
+   await alice.getByRole('button', { name: '關閉對話框', exact: true }).evaluate((button) => {
+      button.dispatchEvent(
+         new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true }),
+      )
+   })
+   await expect(dialog).toBeVisible()
+   await alice.keyboard.press('Escape')
+   await expect(dialog).toHaveCount(0)
+})

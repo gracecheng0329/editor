@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { requestOrigin } from '@/lib/http'
 import { createClient } from '@/lib/supabase/server'
 
-function safeReturn(value: string | null) {
+const safeReturn = (value: string | null) => {
    if (
       !value?.startsWith('/') ||
       value.startsWith('//') ||
@@ -12,13 +12,12 @@ function safeReturn(value: string | null) {
       return '/documents'
    return value
 }
-function redirect(url: URL | string, status = 307) {
+const redirect = (url: URL | string, status = 307) => {
    const response = NextResponse.redirect(url, status)
    response.headers.set('Cache-Control', 'private, no-store')
    return response
 }
-
-export async function GET(request: NextRequest) {
+export const GET = async (request: NextRequest) => {
    const code = request.nextUrl.searchParams.get('code')
    if (code && !request.nextUrl.searchParams.has('error')) {
       try {
@@ -31,9 +30,7 @@ export async function GET(request: NextRequest) {
                   requestOrigin(request),
                ),
             )
-      } catch {
-         /* Show the same retry state for exchange failures. */
-      }
+      } catch {}
    }
    return redirect(new URL('/?auth=failed', requestOrigin(request)))
 }

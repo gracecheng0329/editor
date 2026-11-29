@@ -1,26 +1,39 @@
 import { NextResponse } from 'next/server'
-import { documentCommentAccess, safeShareToken, validMentionIds, validAnchorUpdates, validCommentAnchor } from '@/lib/document-comments'
+import {
+   documentCommentAccess,
+   safeShareToken,
+   validAnchorUpdates,
+   validCommentAnchor,
+   validMentionIds,
+} from '@/lib/document-comments'
 import { fail } from '@/lib/documents'
-import { validOrigin } from '@/lib/http'
+import { readJsonObject, validOrigin } from '@/lib/http'
 import { uuid } from '@/lib/sharing'
 
-function rpcFailure(error: { code?: string }) {
+const rpcFailure = (error: { code?: string }) => {
    if (error.code === 'P0002') return fail('NOT_FOUND', 404)
    if (error.code === '42501') return fail('FORBIDDEN', 403)
    if (['22023', '22P02', '23502', '23514'].includes(error.code ?? ''))
       return fail('VALIDATION_FAILED', 422)
    return fail('SERVICE_UNAVAILABLE', 503)
 }
-
-function noAccess(
+const noAccess = (
    access: Awaited<ReturnType<typeof documentCommentAccess>>,
    shareToken: string | null,
-) {
+) => {
    if (!access.user && !shareToken) return fail('UNAUTHENTICATED', 401)
    return fail('FORBIDDEN', 403)
 }
-
-export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+export const GET = async (
+   request: Request,
+   {
+      params,
+   }: {
+      params: Promise<{
+         id: string
+      }>
+   },
+) => {
    const { id } = await params
    if (!uuid(id)) return fail('NOT_FOUND', 404)
    const url = new URL(request.url)
@@ -40,21 +53,33 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       return fail('SERVICE_UNAVAILABLE', 503)
    }
 }
-
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+export const POST = async (
+   request: Request,
+   {
+      params,
+   }: {
+      params: Promise<{
+         id: string
+      }>
+   },
+) => {
    if (!validOrigin(request)) return fail('FORBIDDEN', 403)
    const { id } = await params
    if (!uuid(id)) return fail('NOT_FOUND', 404)
-   const input = await request.json().catch(() => null)
+   const input = await readJsonObject(request)
    if (!input || typeof input !== 'object') return fail('VALIDATION_FAILED', 422)
    const mentions = validMentionIds(input?.mentions)
-   if (!mentions || ['authorId', 'author', 'createdBy', 'resolvedBy', 'resolvedAt'].some((key) => key in (input ?? {})))
+   if (
+      !mentions ||
+      ['authorId', 'author', 'createdBy', 'resolvedBy', 'resolvedAt'].some(
+         (key) => key in (input ?? {}),
+      )
+   )
       return fail('VALIDATION_FAILED', 422)
    const body = typeof input.body === 'string' ? input.body.trim() : ''
    const anchor = validCommentAnchor(input.anchor)
    const shareToken = safeShareToken(input.shareToken)
    if (!body || body.length > 5000 || !anchor) return fail('VALIDATION_FAILED', 422)
-
    try {
       const access = await documentCommentAccess(request, id, shareToken)
       if (!access.user || !access.sessionActive) return fail('UNAUTHENTICATED', 401)
@@ -72,17 +97,24 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       return fail('SERVICE_UNAVAILABLE', 503)
    }
 }
-
-export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
+export const PATCH = async (
+   request: Request,
+   {
+      params,
+   }: {
+      params: Promise<{
+         id: string
+      }>
+   },
+) => {
    if (!validOrigin(request)) return fail('FORBIDDEN', 403)
    const { id } = await params
    if (!uuid(id)) return fail('NOT_FOUND', 404)
-   const input = await request.json().catch(() => null)
+   const input = await readJsonObject(request)
    if (!input || typeof input !== 'object') return fail('VALIDATION_FAILED', 422)
    const updates = validAnchorUpdates(input.updates)
    const shareToken = safeShareToken(input.shareToken)
    if (!updates) return fail('VALIDATION_FAILED', 422)
-
    try {
       const access = await documentCommentAccess(request, id, shareToken)
       if (!access.user || !access.sessionActive) return fail('FORBIDDEN', 403)

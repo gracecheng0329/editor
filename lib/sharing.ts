@@ -1,17 +1,15 @@
 import { NextResponse } from 'next/server'
 import { fail, identity } from './documents'
 import { validOrigin } from './http'
-
 export const uuid = (value: unknown): value is string =>
    typeof value === 'string' &&
    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
-
-export async function ownerOperation(
+export const ownerOperation = async (
    request: Request,
    id: string,
    name: string,
    args: Record<string, unknown>,
-) {
+) => {
    if (!validOrigin(request)) return fail('FORBIDDEN', 403)
    try {
       const { client, user } = await identity()

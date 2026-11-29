@@ -200,6 +200,7 @@ Next.js 已設定 `output: 'standalone'`。現有遠端驗收使用 Vercel 與�
 | --- | --- |
 | [專案背景](CONTEXT.md) | 目標、切片與整體邊界；較新的實作結果另見驗收紀錄 |
 | [領域詞彙](GLOSSARY.md) | 文件、畫布、角色、分享與版本的定義 |
+| [前端 Coding Convention](docs/frontend-guidelines.md) | 命名、元件邊界、資料與快取、互動、測試及審查規範 |
 | [總規格](docs/specs/001-collaborative-architecture-whiteboard.md) | 產品目標及驗收條件，包含尚未實作內容 |
 | [架構決策](docs/ADR/README.md) | 畫布同步引擎、資料權威、授權與世代還原 |
 | [白板介面說明](docs/ui/figjam-inspired-whiteboard.md) | 本機白板原型的互動設計 |

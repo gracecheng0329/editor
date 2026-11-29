@@ -10,8 +10,7 @@ const ownerState = `${directory}/owner.json`
 const editorState = `${directory}/editor.json`
 const frontendMode =
    process.env.S2_LOCAL_FRONTEND === '1' ? 'local-development' : 'deployed-production'
-
-async function createDocument(request: APIRequestContext) {
+const createDocument = async (request: APIRequestContext) => {
    const response = await request.post('/api/documents', {
       headers: { Origin: origin },
       data: { title: `S2 remote acceptance ${new Date().toISOString()}` },
@@ -19,8 +18,7 @@ async function createDocument(request: APIRequestContext) {
    expect(response.status(), 'Authenticated document creation').toBe(201)
    return response.json()
 }
-
-async function checkpoint(request: APIRequestContext, documentId: string) {
+const checkpoint = async (request: APIRequestContext, documentId: string) => {
    const session = await request.get(`/api/documents/${documentId}/sync-session`)
    expect(session.status(), 'Formal document authorization').toBe(200)
    expect(session.headers()['cache-control']).toContain('no-store')
@@ -34,15 +32,13 @@ async function checkpoint(request: APIRequestContext, documentId: string) {
    assert(typeof result.instanceId === 'string', 'Deploy the Worker with instance identity support')
    return result
 }
-
-async function addNode(page: Page, name: string) {
+const addNode = async (page: Page, name: string) => {
    await page.getByLabel('新增節點名稱').fill(name)
    await page.getByRole('button', { name: '新增節點', exact: true }).click()
 }
-async function saved(page: Page) {
+const saved = async (page: Page) => {
    await expect(page.getByLabel('保存狀態')).toHaveText('已確認持久化')
 }
-
 // Separate real OAuth storage states; no admin key, seeded provider or local service.
 test('smoke: real identities collaborate, reject unauthorized access and recover pending changes', async ({
    browser,
@@ -219,7 +215,6 @@ test('smoke: real identities collaborate, reject unauthorized access and recover
       await Promise.all([owner.close(), editor.close(), anonymous.close()])
    }
 })
-
 test('smoke: anonymous and signed-in share viewers see live canvas without edit controls', async ({
    browser,
 }) => {
@@ -270,7 +265,6 @@ test('smoke: anonymous and signed-in share viewers see live canvas without edit 
       await Promise.all([owner.close(), signedIn.close(), anonymous.close()])
    }
 })
-
 test('prepare: record confirmed content before remote restart', async ({ browser }) => {
    const context = await browser.newContext({ storageState: ownerState, baseURL: origin })
    const editor = await browser.newContext({ storageState: editorState, baseURL: origin })
@@ -334,9 +328,8 @@ test('prepare: record confirmed content before remote restart', async ({ browser
       await Promise.all([context.close(), editor.close()])
    }
 })
-
 test('verify: a new remote instance restores the exact confirmed records', async ({ browser }) => {
-   test.setTimeout(360_000)
+   test.setTimeout(360000)
    const baseline = JSON.parse(readFileSync(baselineFile, 'utf8'))
    expect(baseline.origin).toBe(origin)
    expect(baseline.service).toBe(service)
@@ -349,7 +342,7 @@ test('verify: a new remote instance restores the exact confirmed records', async
          .poll(async () => (await checkpoint(context.request, baseline.documentId)).instanceId, {
             message:
                'Waiting for Cloudflare to replace the room instance without deleting its storage',
-            timeout: 330_000,
+            timeout: 330000,
             intervals: [5000, 10000, 15000],
          })
          .not.toBe(baseline.instanceId)

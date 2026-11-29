@@ -1,22 +1,32 @@
 'use client'
+
+import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import { ModalFrame } from '@/app/web/whiteboard/workspace-surfaces'
+import { type DocumentAccess, readDocumentAccess, readDocumentTitle } from '@/lib/document-data'
+import { useLatestRequest } from '@/lib/use-latest-request'
 import { AccessSettings } from './access'
 import { DocumentCanvas } from './canvas'
 
-type Document = { title: string; role: 'owner' | 'editor' }
-export function DocumentShell({ id, userName }: { id: string; userName: string }) {
-   const [document, setDocument] = useState<Document | null>(null)
+type DocumentShellProps = { id: string; userName: string }
+
+export const DocumentShell = ({ id, userName }: DocumentShellProps) => {
+   const [document, setDocument] = useState<DocumentAccess | null>(null)
    const [title, setTitle] = useState('')
    const [error, setError] = useState('')
-   const [saved, setSaved] = useState(false)
-   const [sharing, setSharing] = useState(false)
-   const closeSharing = useCallback(() => setSharing(false), [])
+   const [isSaved, setIsSaved] = useState(false)
+   const [isSharing, setIsSharing] = useState(false)
+   const [isSaving, setIsSaving] = useState(false)
+   const startRequest = useLatestRequest()
+   const handleCloseSharing = useCallback(() => setIsSharing(false), [])
    const load = useCallback(async () => {
+      const signal = startRequest()
       try {
          const response = await fetch(`/api/documents/${encodeURIComponent(id)}`, {
             cache: 'no-store',
+            signal,
          })
+         if (signal.aborted) return
          if (!response.ok) {
             setDocument(null)
             setError(
@@ -28,21 +38,26 @@ export function DocumentShell({ id, userName }: { id: string; userName: string }
             )
             return
          }
-         const value: Document = await response.json()
+         const result: unknown = await response.json()
+         if (signal.aborted) return
+         const value = readDocumentAccess(result)
          setDocument(value)
          setTitle(value.title)
          setError('')
       } catch {
+         if (signal.aborted) return
          setDocument(null)
          setError('無法載入文件，請再試一次。')
       }
-   }, [id])
+   }, [id, startRequest])
    useEffect(() => {
       void Promise.resolve().then(load)
    }, [load])
-   async function rename(event: React.FormEvent) {
+   const handleRename = async (event: React.FormEvent) => {
       event.preventDefault()
-      setSaved(false)
+      if (isSaving) return
+      setIsSaving(true)
+      setIsSaved(false)
       setError('')
       try {
          const response = await fetch(`/api/documents/${encodeURIComponent(id)}`, {
@@ -54,18 +69,21 @@ export function DocumentShell({ id, userName }: { id: string; userName: string }
             setError(response.status === 422 ? '請輸入文件標題。' : '儲存失敗，請再試一次。')
             return
          }
-         const value: Document = await response.json()
-         setDocument({ ...value, role: 'owner' })
-         setTitle(value.title)
-         setSaved(true)
+         const result: unknown = await response.json()
+         const savedTitle = readDocumentTitle(result)
+         setDocument({ title: savedTitle, role: 'owner' })
+         setTitle(savedTitle)
+         setIsSaved(true)
       } catch {
          setError('儲存失敗，請再試一次。')
+      } finally {
+         setIsSaving(false)
       }
    }
    if (!document)
       return (
          <main className='product-page'>
-            <a href='/documents'>← 我的文件</a>
+            <Link href='/documents'>← 我的文件</Link>
             <section className='document-content'>
                {error ? (
                   <p role='alert'>
@@ -87,26 +105,26 @@ export function DocumentShell({ id, userName }: { id: string; userName: string }
             workspace={{
                title: document.title,
                role: document.role,
-               isSharing: sharing,
+               isSharing: isSharing,
                userName,
                heading: (
                   <div className='document-heading'>
                      {document.role === 'owner' ? (
-                        <form onSubmit={rename} className='workspace-title-form'>
+                        <form onSubmit={handleRename} className='workspace-title-form'>
                            <input
                               aria-label='文件標題'
                               value={title}
                               maxLength={200}
                               onChange={(event) => {
                                  setTitle(event.target.value)
-                                 setSaved(false)
+                                 setIsSaved(false)
                               }}
                            />
                            <button
                               type='submit'
                               aria-label='儲存標題'
                               title='儲存標題'
-                              disabled={title === document.title}
+                              disabled={isSaving || title === document.title}
                            >
                               儲存
                            </button>
@@ -118,15 +136,15 @@ export function DocumentShell({ id, userName }: { id: string; userName: string }
                         <span>{document.role === 'owner' ? '擁有者' : '編輯者'}</span> ·
                         私密協作文件
                      </span>
-                     {saved && <output aria-label='標題儲存結果'>標題已儲存。</output>}
+                     {isSaved && <output aria-label='標題儲存結果'>標題已儲存。</output>}
                      {error && <p role='alert'>{error}</p>}
                   </div>
                ),
-               onShare: () => setSharing(true),
+               onShare: () => setIsSharing(true),
             }}
          />
-         {sharing && (
-            <ModalFrame title='分享與編輯者' onClose={closeSharing}>
+         {isSharing && (
+            <ModalFrame title='分享與編輯者' onClose={handleCloseSharing}>
                <div className='share-modal-body'>
                   {document.role === 'owner' ? (
                      <AccessSettings id={id} />

@@ -2,9 +2,17 @@ import { NextResponse } from 'next/server'
 import { fail, identity } from '@/lib/documents'
 import { uuid } from '@/lib/sharing'
 import { userDisplayName } from '@/lib/user-display-name'
-
 /** The browser receives its own Auth access token, never an administrative credential. */
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export const GET = async (
+   _request: Request,
+   {
+      params,
+   }: {
+      params: Promise<{
+         id: string
+      }>
+   },
+) => {
    try {
       const { client, user } = await identity()
       if (!user) return fail('UNAUTHENTICATED', 401)

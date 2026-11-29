@@ -3,9 +3,12 @@ import { createRoot } from 'react-dom/client'
 import { createShapeId, useValue } from 'tldraw'
 import { canvasSchema } from '../../../packages/canvas/schema'
 
-const { documentId, shareToken, title, kind = 'node' } = JSON.parse(
-   decodeURIComponent(location.hash.slice(1)),
-) as {
+const {
+   documentId,
+   shareToken,
+   title,
+   kind = 'node',
+} = JSON.parse(decodeURIComponent(location.hash.slice(1))) as {
    documentId: string
    shareToken: string
    title: string
@@ -16,7 +19,7 @@ const assets = {
       throw new Error('No probe assets')
    },
 }
-async function uri() {
+const uri = async () => {
    const base = `http://127.0.0.1:8789/documents/${documentId}`
    const response = await fetch(`${base}/session`, {
       method: 'POST',
@@ -26,8 +29,7 @@ async function uri() {
    const { ticket } = await response.json()
    return `${base.replace('http:', 'ws:')}?ticket=${encodeURIComponent(ticket)}`
 }
-
-function Probe() {
+const Probe = () => {
    const sync = useSync({ uri, assets, schema: canvasSchema })
    const store = sync.status === 'synced-remote' ? sync.store : null
    const nodes = useValue(
@@ -51,14 +53,14 @@ function Probe() {
    return (
       <>
          <output aria-label='Probe status'>{sync.status}</output>
-         {sync.status === 'error' && (
-            <output aria-label='Probe error'>{sync.error.message}</output>
-         )}
+         {sync.status === 'error' && <output aria-label='Probe error'>{sync.error.message}</output>}
          <output aria-label='Probe nodes'>
             {nodes.map((node) => String(node.props.title)).join(',')}
          </output>
          <output aria-label='Probe strokes'>
-            {strokes.map((stroke) => `${stroke.props.color}:${JSON.stringify(stroke.meta)}`).join(',')}
+            {strokes
+               .map((stroke) => `${stroke.props.color}:${JSON.stringify(stroke.meta)}`)
+               .join(',')}
          </output>
          <button
             type='button'

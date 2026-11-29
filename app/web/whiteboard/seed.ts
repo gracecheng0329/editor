@@ -1,7 +1,7 @@
 import { createShapeId, type Editor, type TLShapeId, toRichText } from 'tldraw'
 import type { ArchitectureNode, NodeKind } from './architecture-shape'
 
-function connect(editor: Editor, from: TLShapeId, to: TLShapeId, label: string) {
+const connect = (editor: Editor, from: TLShapeId, to: TLShapeId, label: string) => {
    const fromBounds = editor.getShapePageBounds(from)
    const toBounds = editor.getShapePageBounds(to)
    if (!fromBounds || !toBounds) throw new Error('Cannot connect missing canvas shapes')
@@ -50,10 +50,8 @@ function connect(editor: Editor, from: TLShapeId, to: TLShapeId, label: string) 
       },
    ])
 }
-
 export const INITIAL_SERVICE_ID = createShapeId('archly-sync-service')
-
-export function seedCanvas(editor: Editor) {
+export const seedCanvas = (editor: Editor) => {
    editor.updateInstanceState({ isGridMode: true })
    editor.user.updateUserPreferences({ colorScheme: 'light' })
    if (editor.getCurrentPageShapeIds().size > 0 || editor.getCurrentPage().meta.archlySeeded) return

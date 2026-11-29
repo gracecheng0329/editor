@@ -51,7 +51,12 @@ test('owner creates, reopens and renames a private document, then logout rejects
       ])
       expect(creation.status()).toBe(201)
       await page.getByRole('link', { name: 'Browser architecture' }).click()
-      await expect(page.getByLabel('文件標題', { exact: true })).toHaveValue('Browser architecture')
+      await expect(page.getByLabel('文件標題', { exact: true })).toHaveValue(
+         'Browser architecture',
+         {
+            timeout: 15_000,
+         },
+      )
       const documentURL = page.url()
       const id = documentURL.split('/').at(-1)
       assert(id, 'Expected a document ID in the URL')

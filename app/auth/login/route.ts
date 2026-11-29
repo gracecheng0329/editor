@@ -2,13 +2,12 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { requestOrigin } from '@/lib/http'
 import { createClient } from '@/lib/supabase/server'
 
-function redirect(url: URL | string, status = 307) {
+const redirect = (url: URL | string, status = 307) => {
    const response = NextResponse.redirect(url, status)
    response.headers.set('Cache-Control', 'private, no-store')
    return response
 }
-
-export async function GET(request: NextRequest) {
+export const GET = async (request: NextRequest) => {
    try {
       const client = await createClient()
       const callback = new URL('/auth/callback', requestOrigin(request))
@@ -19,8 +18,6 @@ export async function GET(request: NextRequest) {
          options: { redirectTo: callback.toString() },
       })
       if (!error && data.url) return redirect(data.url)
-   } catch {
-      /* Present a retryable failure without provider details. */
-   }
+   } catch {}
    return redirect(new URL('/?auth=failed', requestOrigin(request)))
 }

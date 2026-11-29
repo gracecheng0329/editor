@@ -1,8 +1,16 @@
 import { NextResponse } from 'next/server'
 import { fail, identity, titleFrom } from '@/lib/documents'
 import { validOrigin } from '@/lib/http'
-
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export const GET = async (
+   _request: Request,
+   {
+      params,
+   }: {
+      params: Promise<{
+         id: string
+      }>
+   },
+) => {
    try {
       const { client, user } = await identity()
       if (!user) return fail('UNAUTHENTICATED', 401)
@@ -18,8 +26,16 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       return fail('SERVICE_UNAVAILABLE', 503)
    }
 }
-
-export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
+export const PATCH = async (
+   request: Request,
+   {
+      params,
+   }: {
+      params: Promise<{
+         id: string
+      }>
+   },
+) => {
    if (!validOrigin(request)) return fail('FORBIDDEN', 403)
    try {
       const { client, user } = await identity()

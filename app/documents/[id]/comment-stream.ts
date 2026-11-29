@@ -3,9 +3,8 @@
 import { createClient } from '@supabase/supabase-js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CommentList } from './comment-types'
-
 // Events are hints. Only serialized, authorized Postgres reads update the UI.
-export function useCommentStream(documentId: string, shareToken: string) {
+export const useCommentStream = (documentId: string, shareToken: string) => {
    const [data, setData] = useState<CommentList | null>(null)
    const [error, setError] = useState('')
    const [realtime, setRealtime] = useState('連線中')
@@ -13,7 +12,6 @@ export function useCommentStream(documentId: string, shareToken: string) {
    const read = useRef<() => Promise<void>>(async () => {})
    const reload = useCallback(() => read.current(), [])
    const reconnect = useCallback(() => setAttempt((value) => value + 1), [])
-
    useEffect(() => {
       void attempt // A manual reconnect starts a fresh, independently cancellable subscription.
       let disposed = false
@@ -41,8 +39,7 @@ export function useCommentStream(documentId: string, shareToken: string) {
       setData(null)
       setError('')
       setRealtime('正在連接即時更新')
-
-      function deny() {
+      const deny = () => {
          denied = true
          queued = false
          if (retry) clearTimeout(retry)
@@ -53,8 +50,7 @@ export function useCommentStream(documentId: string, shareToken: string) {
          if (channel) void client.removeChannel(channel)
          channel = null
       }
-
-      async function drain() {
+      const drain = async () => {
          while (queued && !disposed && !denied) {
             queued = false
             try {
@@ -63,7 +59,7 @@ export function useCommentStream(documentId: string, shareToken: string) {
                   {
                      headers: shareToken ? { 'X-Document-Share-Token': shareToken } : undefined,
                      cache: 'no-store',
-                     signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]),
+                     signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
                   },
                )
                if (disposed || denied) return
@@ -82,8 +78,7 @@ export function useCommentStream(documentId: string, shareToken: string) {
             }
          }
       }
-
-      function refresh() {
+      const refresh = () => {
          if (disposed || denied) return Promise.resolve()
          queued = true
          if (!pending)
@@ -93,16 +88,7 @@ export function useCommentStream(documentId: string, shareToken: string) {
          return pending
       }
       read.current = refresh
-
-      function scheduleRetry() {
-         if (disposed || denied || retry) return
-         retry = setTimeout(() => {
-            retry = undefined
-            void connect()
-         }, 2000)
-      }
-
-      async function connect() {
+      const connect = async () => {
          if (disposed || denied || connecting) return
          connecting = true
          try {
@@ -113,7 +99,7 @@ export function useCommentStream(documentId: string, shareToken: string) {
                   headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify({ shareToken: shareToken || null }),
                   cache: 'no-store',
-                  signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]),
+                  signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
                },
             )
             if (disposed || denied) return
@@ -122,7 +108,9 @@ export function useCommentStream(documentId: string, shareToken: string) {
                return
             }
             if (!response.ok) throw new Error('comment_ticket_failed')
-            const ticket = (await response.json()) as { accessToken: string }
+            const ticket = (await response.json()) as {
+               accessToken: string
+            }
             if (disposed || denied) return
             const previous = channel
             channel = null
@@ -158,8 +146,14 @@ export function useCommentStream(documentId: string, shareToken: string) {
             connecting = false
          }
       }
-
-      function resume() {
+      const scheduleRetry = () => {
+         if (disposed || denied || retry) return
+         retry = setTimeout(() => {
+            retry = undefined
+            void connect()
+         }, 2000)
+      }
+      const resume = () => {
          if (document.visibilityState === 'hidden') return
          void refresh()
          void connect()
@@ -168,7 +162,7 @@ export function useCommentStream(documentId: string, shareToken: string) {
       void connect()
       const renewal = setInterval(() => {
          void connect()
-      }, 20_000)
+      }, 20000)
       const reconciliation = setInterval(() => {
          void refresh()
       }, 5000)
@@ -188,6 +182,5 @@ export function useCommentStream(documentId: string, shareToken: string) {
          read.current = async () => {}
       }
    }, [documentId, shareToken, attempt])
-
    return { data, error, setError, realtime, reload, reconnect }
 }

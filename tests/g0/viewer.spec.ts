@@ -1,7 +1,7 @@
 import { createHmac, randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 
-function capability(room: string, role: 'owner' | 'viewer') {
+const capability = (room: string, role: 'owner' | 'viewer') => {
    const secret = process.env.G0_TEST_SECRET
    if (!secret) throw new Error('G0_TEST_SECRET is required')
    const payload = Buffer.from(
@@ -10,7 +10,6 @@ function capability(room: string, role: 'owner' | 'viewer') {
    const signature = createHmac('sha256', secret).update(payload).digest('base64url')
    return `${payload}.${signature}`
 }
-
 test("TV-02: viewer's forged WebSocket write is discarded and owner reopens unchanged content", async ({
    browser,
 }) => {
@@ -31,7 +30,6 @@ test("TV-02: viewer's forged WebSocket write is discarded and owner reopens unch
       await expect(owner.getByLabel('同步狀態')).toHaveText('online')
       await owner.getByRole('button', { name: '新增節點', exact: true }).click()
       await expect(owner.getByLabel('物件數')).toHaveText('1')
-
       await viewer.goto(`/g0?room=${room}#${capability(room, 'viewer')}`)
       await expect(viewer.getByLabel('物件數')).toHaveText('1')
       await viewer.getByRole('button', { name: '嘗試未授權寫入' }).click()
@@ -39,7 +37,6 @@ test("TV-02: viewer's forged WebSocket write is discarded and owner reopens unch
       // A reverted optimistic edit proves the server processed the attempted write.
       await expect(viewer.getByLabel('物件數')).toHaveText('1')
       await expect(viewer.getByLabel('節點內容')).not.toContainText('FORGED-TV02')
-
       await owner.reload()
       await expect(owner.getByLabel('同步狀態')).toHaveText('online')
       await expect(owner.getByLabel('物件數')).toHaveText('1')

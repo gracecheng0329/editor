@@ -1,6 +1,6 @@
 import { pathToFileURL } from 'node:url'
 
-function origin(value) {
+const origin = (value) => {
    const url = new URL(value)
    const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
    if (
@@ -17,12 +17,11 @@ function origin(value) {
    }
    return url.origin
 }
-
-export async function preflight(appValue, supabaseValue) {
+export const preflight = async (appValue, supabaseValue) => {
    const app = origin(appValue)
    const supabase = origin(supabaseValue)
    const passed = []
-   async function check(label, path, verify) {
+   const check = async (label, path, verify) => {
       const response = await fetch(app + path, {
          redirect: 'manual',
          signal: AbortSignal.timeout(15000),
@@ -30,9 +29,7 @@ export async function preflight(appValue, supabaseValue) {
       let valid = false
       try {
          valid = await verify(response)
-      } catch {
-         /* Keep malformed response details private. */
-      }
+      } catch {}
       if (!valid) throw new Error(`${label} failed; check the deployment and Auth configuration.`)
       passed.push(label)
       return response
@@ -92,7 +89,6 @@ export async function preflight(appValue, supabaseValue) {
    passed.push('GitHub provider redirects to the expected Auth callback')
    return passed
 }
-
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
    try {
       if (process.argv.length !== 4)

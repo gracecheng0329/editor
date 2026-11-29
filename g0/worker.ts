@@ -3,26 +3,23 @@ import { DurableObjectSqliteSyncWrapper, SQLiteSyncStorage, TLSocketRoom } from 
 import type { TLRecord } from '@tldraw/tlschema'
 import type { G0Checkpoint } from '../app/g0/g0-contract'
 
-interface Env {
+type Env = {
    ROOMS: DurableObjectNamespace<VerificationRoom>
    G0_TEST_SECRET: string
    G0_ENABLED: string
 }
-
-interface Capability {
+type Capability = {
    room: string
    role: 'owner' | 'editor' | 'viewer'
    generation: number
    exp: number
 }
-
-function decode(value: string) {
+const decode = (value: string) => {
    return Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), (char) =>
       char.charCodeAt(0),
    )
 }
-
-async function authorize(request: Request, env: Env, room: string): Promise<Capability | null> {
+const authorize = async (request: Request, env: Env, room: string): Promise<Capability | null> => {
    const token = new URL(request.url).searchParams.get('token')
    if (!token || token.length > 2048) return null
    try {
@@ -60,10 +57,9 @@ async function authorize(request: Request, env: Env, room: string): Promise<Capa
       return null
    }
 }
-
 // Local G0 harness only. It has no token-minting endpoint and is not a production auth service.
 const worker = {
-   async fetch(request: Request, env: Env) {
+   fetch: async (request: Request, env: Env) => {
       if (env.G0_ENABLED !== '1') return new Response('Not found', { status: 404 })
       const url = new URL(request.url)
       if (url.pathname === '/health') return new Response('g0-ready')
@@ -79,14 +75,10 @@ const worker = {
       return new Response(response.body, { status: response.status, headers })
    },
 }
-
-export default worker
-
 export class VerificationRoom extends DurableObject<Env> {
    private room: TLSocketRoom<TLRecord>
    private sqlite: SQLiteSyncStorage<TLRecord>
    private restoring = false
-
    constructor(ctx: DurableObjectState, env: Env) {
       super(ctx, env)
       this.sqlite = new SQLiteSyncStorage({ sql: new DurableObjectSqliteSyncWrapper(ctx.storage) })
@@ -102,27 +94,27 @@ export class VerificationRoom extends DurableObject<Env> {
          'CREATE TABLE IF NOT EXISTS g0_restores (id TEXT PRIMARY KEY, version_id TEXT NOT NULL, payload TEXT NOT NULL)',
       )
    }
-
    private get generation() {
       return this.ctx.storage.sql
-         .exec<{ generation: number }>('SELECT generation FROM g0_state WHERE id = 1')
+         .exec<{
+            generation: number
+         }>('SELECT generation FROM g0_state WHERE id = 1')
          .one().generation
    }
-
    private mismatch() {
       return Response.json(
          { code: 'GENERATION_MISMATCH', generation: this.generation },
          { status: 409 },
       )
    }
-
    private version(id: string): G0Checkpoint | null {
       const row = this.ctx.storage.sql
-         .exec<{ payload: string }>('SELECT payload FROM g0_versions WHERE id = ?', id)
+         .exec<{
+            payload: string
+         }>('SELECT payload FROM g0_versions WHERE id = ?', id)
          .toArray()[0]
       return row ? JSON.parse(row.payload) : null
    }
-
    private async checkpoint(): Promise<G0Checkpoint> {
       const captured = this.sqlite.getSnapshot()
       if (!captured.schema) throw new Error('Snapshot schema missing')
@@ -149,10 +141,12 @@ export class VerificationRoom extends DurableObject<Env> {
       await this.ctx.storage.sync()
       return result
    }
-
    private async restore(request: Request, claims: Capability) {
       if (claims.role !== 'owner') return new Response('Forbidden', { status: 403 })
-      let command: { versionId: string; operationId: string }
+      let command: {
+         versionId: string
+         operationId: string
+      }
       try {
          const body = await request.text()
          if (body.length > 4096) return new Response('Invalid command', { status: 400 })
@@ -168,10 +162,10 @@ export class VerificationRoom extends DurableObject<Env> {
          return new Response('Invalid command', { status: 400 })
       }
       const existing = this.ctx.storage.sql
-         .exec<{ version_id: string; payload: string }>(
-            'SELECT version_id, payload FROM g0_restores WHERE id = ?',
-            command.operationId,
-         )
+         .exec<{
+            version_id: string
+            payload: string
+         }>('SELECT version_id, payload FROM g0_restores WHERE id = ?', command.operationId)
          .toArray()[0]
       if (existing) {
          if (existing.version_id !== command.versionId)
@@ -212,7 +206,6 @@ export class VerificationRoom extends DurableObject<Env> {
          this.restoring = false
       }
    }
-
    async fetch(request: Request) {
       const url = new URL(request.url)
       const [, , roomName, operation, versionId] = url.pathname.split('/')
@@ -280,3 +273,5 @@ export class VerificationRoom extends DurableObject<Env> {
       return new Response(null, { status: 101, webSocket: client })
    }
 }
+
+export default worker

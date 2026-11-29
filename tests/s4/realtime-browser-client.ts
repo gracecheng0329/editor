@@ -9,12 +9,18 @@ declare global {
             shareToken?: string
             topic?: string
             expired?: boolean
-         }) => Promise<{ status: number; expiresAt?: number; error?: string }>
-         state: () => { status: string; closedAt: number | null }
+         }) => Promise<{
+            status: number
+            expiresAt?: number
+            error?: string
+         }>
+         state: () => {
+            status: string
+            closedAt: number | null
+         }
       }
    }
 }
-
 const config = document.querySelector<HTMLScriptElement>('#s4-config')
 const status = document.querySelector<HTMLOutputElement>('[aria-label="訂閱狀態"]')
 const events = document.querySelector<HTMLOListElement>('[aria-label="收到的事件"]')
@@ -24,24 +30,21 @@ const supabaseUrl = config.dataset.url
 const anonKey = config.dataset.anonKey
 const statusOutput = status
 const eventList = events
-
 let identityToken: string | null = null
 let currentStatus = '尚未連線'
 let closedAt: number | null = null
 let removeActiveChannel: (() => Promise<unknown>) | null = null
-
-function updateStatus(next: string) {
+const updateStatus = (next: string) => {
    currentStatus = next
    statusOutput.textContent = next
    if (['CHANNEL_ERROR', 'CLOSED', 'TIMED_OUT'].includes(next) && closedAt === null)
       closedAt = Date.now()
 }
-
 window.s4Realtime = {
-   setIdentity(accessToken) {
+   setIdentity: (accessToken) => {
       identityToken = accessToken
    },
-   async join(input) {
+   join: async (input) => {
       if (removeActiveChannel) await removeActiveChannel()
       removeActiveChannel = null
       closedAt = null
@@ -59,7 +62,6 @@ window.s4Realtime = {
          updateStatus('TICKET_DENIED')
          return { status: response.status, error: ticket.error }
       }
-
       const client = createClient(supabaseUrl, anonKey, {
          auth: { autoRefreshToken: false, detectSessionInUrl: false, persistSession: false },
       })

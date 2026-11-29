@@ -13,8 +13,7 @@ const api = 'http://127.0.0.1:54321'
 const table = `local_probe_${randomBytes(6).toString('hex')}`
 const password = randomBytes(24).toString('hex')
 const users = []
-
-function command(executable, args, input) {
+const command = (executable, args, input) => {
    return new Promise((accept, reject) => {
       const child = spawn(executable, args, {
          cwd: root,
@@ -27,7 +26,6 @@ function command(executable, args, input) {
       if (input !== undefined) child.stdin.end(input)
    })
 }
-
 const sql = (query) =>
    command(
       'container',
@@ -45,11 +43,10 @@ const sql = (query) =>
       ],
       query,
    )
-
-async function request(
+const request = async (
    path,
    { token = settings.anonKey, key = settings.anonKey, method = 'GET', body, headers = {} } = {},
-) {
+) => {
    const result = await fetch(`${api}${path}`, {
       method,
       headers: {
@@ -59,12 +56,11 @@ async function request(
          ...headers,
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(15000),
    })
    const text = await result.text()
    return { status: result.status, body: text ? JSON.parse(text) : null }
 }
-
 try {
    for (const person of ['a', 'b']) {
       const email = `${table}-${person}@example.test`
@@ -95,7 +91,7 @@ try {
     notify pgrst, 'reload schema';
   `)
    // Wait for the public REST schema cache notification, not a fixed sleep.
-   const deadline = Date.now() + 15_000
+   const deadline = Date.now() + 15000
    while (true) {
       const result = await request(`/rest/v1/${table}`, { token: settings.a })
       if (result.status === 200) break
@@ -137,7 +133,7 @@ try {
    const noKey = await fetch(`${api}/rest/v1/${table}`, { signal: AbortSignal.timeout(5000) })
    assert.equal(noKey.status, 401)
    console.log('PASS: gateway rejects requests without an API key')
-   const studio = await fetch('http://127.0.0.1:54323', { signal: AbortSignal.timeout(15_000) })
+   const studio = await fetch('http://127.0.0.1:54323', { signal: AbortSignal.timeout(15000) })
    assert.equal(studio.status, 200)
    console.log('PASS: Studio page responds')
    // Query through Studio's postgres-meta connection, not just its profile stub.

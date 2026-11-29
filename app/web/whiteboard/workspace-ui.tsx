@@ -40,6 +40,7 @@ import {
    Users,
    X,
 } from 'lucide-react'
+import Link from 'next/link'
 import {
    type Dispatch,
    type ReactNode,
@@ -68,7 +69,12 @@ import {
 import { INITIAL_SERVICE_ID } from './seed'
 import { ModalFrame } from './workspace-surfaces'
 
-type Message = { id: string; body: string; author: string; time: string }
+type Message = {
+   id: string
+   body: string
+   author: string
+   time: string
+}
 type Thread = {
    id: string
    shapeId?: TLShapeId
@@ -90,7 +96,6 @@ type Milestone = {
 }
 type Panel = 'comments' | 'versions' | null
 type Modal = 'share' | 'help' | null
-
 const defaultThreads: Thread[] = [
    {
       id: 'example-thread',
@@ -108,8 +113,7 @@ const defaultThreads: Thread[] = [
       ],
    },
 ]
-
-function useLocalData<T>(key: string, initial: T) {
+const useLocalData = <T,>(key: string, initial: T) => {
    const [value, setValue] = useState<T>(() => {
       try {
          const stored = window.localStorage.getItem(key)
@@ -118,32 +122,33 @@ function useLocalData<T>(key: string, initial: T) {
          return initial
       }
    })
-   const [failed, setFailed] = useState(false)
+   const [isFailed, setIsFailed] = useState(false)
    useEffect(() => {
       try {
          window.localStorage.setItem(key, JSON.stringify(value))
       } catch {
-         queueMicrotask(() => setFailed(true))
+         queueMicrotask(() => setIsFailed(true))
       }
    }, [key, value])
-   return [value, setValue, failed] as const
+   return [value, setValue, isFailed] as const
 }
-
-function IconButton({
-   icon: Icon,
-   label,
-   active,
-   onClick,
-   className = '',
-   disabled = false,
-}: {
+type IconButtonProps = {
    icon: LucideIcon
    label: string
    active?: boolean
    onClick?: () => void
    className?: string
    disabled?: boolean
-}) {
+}
+
+const IconButton = ({
+   icon: Icon,
+   label,
+   active,
+   onClick,
+   className = '',
+   disabled = false,
+}: IconButtonProps) => {
    return (
       <button
          type='button'
@@ -156,37 +161,6 @@ function IconButton({
       >
          <Icon size={19} strokeWidth={1.75} />
       </button>
-   )
-}
-
-export function WorkspaceUi() {
-   const [title, setTitle, titleFailed] = useLocalData(
-      'archly-local-title-v1',
-      '協作白板 · 系統架構',
-   )
-   const [threads, setThreads, threadsFailed] = useLocalData<Thread[]>(
-      'archly-local-threads-v1',
-      defaultThreads,
-   )
-   const [milestones, setMilestones, versionsFailed] = useLocalData<Milestone[]>(
-      'archly-local-milestones-v1',
-      [],
-   )
-   const [starred, setStarred] = useLocalData('archly-local-star-v1', false)
-   return (
-      <WorkspaceChrome
-         local={{
-            title,
-            setTitle,
-            threads,
-            setThreads,
-            milestones,
-            setMilestones,
-            starred,
-            setStarred,
-            failed: titleFailed || threadsFailed || versionsFailed,
-         }}
-      />
    )
 }
 
@@ -207,7 +181,11 @@ export type SyncedWorkspaceProps = {
    heading: ReactNode
    onShare: () => void
    status: ReactNode
-   collaborators: { id: string; name: string; color: string }[]
+   collaborators: {
+      id: string
+      name: string
+      color: string
+   }[]
    tools: ReactNode
    comments?: ReactNode
    milestones?: Milestone[]
@@ -224,21 +202,21 @@ export type SyncedWorkspaceProps = {
    milestoneCanCreate?: boolean
    milestoneError?: string
 }
-export function SyncedWorkspaceUi(props: SyncedWorkspaceProps) {
-   return <WorkspaceChrome remote={props} />
-}
-export function WorkspaceUnavailable({
-   heading,
-   onShare,
-   userName,
-   children,
-}: {
+
+type WorkspaceUnavailableProps = {
    heading: ReactNode
    onShare: () => void
    userName: string
    children: ReactNode
-}) {
-   const [menu, setMenu] = useState(false)
+}
+
+export const WorkspaceUnavailable = ({
+   heading,
+   onShare,
+   userName,
+   children,
+}: WorkspaceUnavailableProps) => {
+   const [isMenu, setIsMenu] = useState(false)
    return (
       <section className='whiteboard-app document-workspace'>
          <div className='workspace-ui'>
@@ -247,8 +225,8 @@ export function WorkspaceUnavailable({
                   type='button'
                   className='brand'
                   aria-label='文件選單'
-                  aria-expanded={menu}
-                  onClick={() => setMenu(!menu)}
+                  aria-expanded={isMenu}
+                  onClick={() => setIsMenu(!isMenu)}
                >
                   <span className='brand-mark'>a</span>
                   <span className='brand-word'>
@@ -259,9 +237,9 @@ export function WorkspaceUnavailable({
                <span className='divider' />
                {heading}
             </header>
-            {menu && (
+            {isMenu && (
                <nav className='file-menu floating-surface'>
-                  <a href='/documents'>← 我的文件</a>
+                  <Link href='/documents'>← 我的文件</Link>
                   <form action='/auth/logout' method='post' className='account-actions'>
                      <span>{userName}</span>
                      <button type='submit'>登出</button>
@@ -283,13 +261,13 @@ export function WorkspaceUnavailable({
       </section>
    )
 }
-const WorkspaceChrome = track(function WorkspaceChrome({
+const WorkspaceChromeContent = ({
    local,
    remote,
 }: {
    local?: LocalWorkspace
    remote?: SyncedWorkspaceProps
-}) {
+}) => {
    const editor = useEditor()
    const title = local?.title ?? ''
    const threads = local?.threads ?? []
@@ -299,8 +277,8 @@ const WorkspaceChrome = track(function WorkspaceChrome({
    const setMilestones = local?.setMilestones
    const starred = local?.starred ?? false
    const setStarred = local?.setStarred
-   const [objects, setObjects] = useState(false)
-   const [library, setLibrary] = useState(() => window.innerWidth > 780)
+   const [isObjects, setIsObjects] = useState(false)
+   const [isLibrary, setIsLibrary] = useState(() => window.innerWidth > 780)
    const searchRef = useRef<HTMLInputElement>(null)
    const [panel, setPanel] = useState<Panel>(null)
    const [modal, setModal] = useState<Modal>(null)
@@ -314,7 +292,7 @@ const WorkspaceChrome = track(function WorkspaceChrome({
    const [milestoneLoadError, setMilestoneLoadError] = useState('')
    const [restoringVersionId, setRestoringVersionId] = useState('')
    const [notice, setNotice] = useState('')
-   const [fileMenu, setFileMenu] = useState(false)
+   const [isFileMenu, setIsFileMenu] = useState(false)
    useEffect(() => {
       if (!remote?.isSharing && !modal && !preview) return
       const menuId = 'archly-workspace-dialog'
@@ -328,18 +306,16 @@ const WorkspaceChrome = track(function WorkspaceChrome({
    const selectedNode =
       selected.length === 1 && selected[0].type === 'architecture-node' ? selected[0] : null
    const openThreads = threads.filter((thread) => !thread.resolved)
-   const closeModal = useCallback(() => setModal(null), [])
-   const closePreview = useCallback(() => setPreview(null), [])
+   const handleCloseModal = useCallback(() => setModal(null), [])
+   const handleClosePreview = useCallback(() => setPreview(null), [])
    const visibleThreads = threads.filter(
       (thread) => filter === 'all' || (filter === 'resolved' ? thread.resolved : !thread.resolved),
    )
-
    useEffect(() => {
       if (!notice) return
       const timeout = window.setTimeout(() => setNotice(''), 4000)
       return () => window.clearTimeout(timeout)
    }, [notice])
-
    useEffect(() => {
       if (!setThreads) return
       return editor.sideEffects.registerBeforeDeleteHandler('shape', (shape) => {
@@ -354,7 +330,6 @@ const WorkspaceChrome = track(function WorkspaceChrome({
             )
       })
    }, [editor, setThreads])
-
    useEffect(
       () =>
          editor.sideEffects.registerBeforeDeleteHandler('shape', (shape, source) => {
@@ -369,29 +344,25 @@ const WorkspaceChrome = track(function WorkspaceChrome({
          }),
       [editor],
    )
-
    useEffect(() => {
       const setErasingShapes = editor.setErasingShapes
       editor.setErasingShapes = (shapes) => {
          if (editor.getCurrentToolId() !== 'eraser') {
             return setErasingShapes.call(editor, shapes)
          }
-
          const drawShapeIds = shapes.flatMap((shapeOrId) => {
             const shape = typeof shapeOrId === 'string' ? editor.getShape(shapeOrId) : shapeOrId
             return shape?.type === 'draw' ? [shape.id] : []
          })
-
          return setErasingShapes.call(editor, drawShapeIds)
       }
-
       return () => {
          editor.setErasingShapes = setErasingShapes
       }
    }, [editor])
-
    useEffect(() => {
       const onKey = (event: KeyboardEvent) => {
+         if (event.isComposing) return
          const target = event.target as HTMLElement | null
          if (
             modal ||
@@ -404,7 +375,7 @@ const WorkspaceChrome = track(function WorkspaceChrome({
          const modifier = event.metaKey || event.ctrlKey
          if (modifier && event.key.toLowerCase() === 'k') {
             event.preventDefault()
-            setLibrary(true)
+            setIsLibrary(true)
             window.requestAnimationFrame(() => searchRef.current?.focus())
             return
          }
@@ -442,14 +413,13 @@ const WorkspaceChrome = track(function WorkspaceChrome({
          if (event.key === 'Escape') {
             editor.setCurrentTool('select')
             editor.selectNone()
-            setFileMenu(false)
+            setIsFileMenu(false)
          }
       }
       window.addEventListener('keydown', onKey)
       return () => window.removeEventListener('keydown', onKey)
    }, [editor, modal, preview, remote])
-
-   function addNode(kind: NodeKind) {
+   const addNode = (kind: NodeKind) => {
       const definition = NODE_KINDS[kind]
       const center = editor.getViewportPageBounds().center
       const id = createShapeId()
@@ -465,8 +435,7 @@ const WorkspaceChrome = track(function WorkspaceChrome({
       editor.select(id)
       setNotice(`已新增${definition.label}，雙擊即可命名`)
    }
-
-   function postComment() {
+   const postComment = () => {
       if (!local) return
       if (!draft.trim()) return
       const message: Message = {
@@ -500,17 +469,14 @@ const WorkspaceChrome = track(function WorkspaceChrome({
       setDraft('')
       setNotice('已新增本機留言，尚未同步至雲端')
    }
-
-   async function saveMilestone() {
+   const saveMilestone = async () => {
       if (!milestoneName.trim()) return
       if (remote?.createMilestone) {
          try {
             await remote.createMilestone(milestoneName.trim())
             setMilestoneName('')
             setNotice('已保存里程碑版本，可隔離預覽')
-         } catch {
-            // The remote workspace reports the service error beside the form.
-         }
+         } catch {}
          return
       }
       if (!local) return
@@ -525,8 +491,7 @@ const WorkspaceChrome = track(function WorkspaceChrome({
       setMilestoneName('')
       setNotice('已建立本機里程碑，可唯讀預覽')
    }
-
-   async function restoreMilestone(milestone: Milestone) {
+   const restoreMilestone = async (milestone: Milestone) => {
       if (!remote?.restoreVersion || !remote.canRestore) return
       const accepted = window.confirm(
          '還原「' +
@@ -546,12 +511,16 @@ const WorkspaceChrome = track(function WorkspaceChrome({
          setRestoringVersionId('')
       }
    }
-
-   function fitCanvas() {
+   const handleFitCanvas = () => {
       const bounds = editor.getCurrentPageBounds()
       if (bounds) editor.zoomToBounds(bounds, { animation: { duration: 250 }, inset: 100 })
    }
-   const toolbar: { tool: string; label: string; shortcut: string; icon: LucideIcon }[] = [
+   const toolbar: {
+      tool: string
+      label: string
+      shortcut: string
+      icon: LucideIcon
+   }[] = [
       { tool: 'select', label: '選取', shortcut: 'V', icon: MousePointer2 },
       { tool: 'hand', label: '平移', shortcut: 'H', icon: Hand },
       { tool: 'draw', label: '標記筆', shortcut: 'P', icon: Highlighter },
@@ -565,7 +534,6 @@ const WorkspaceChrome = track(function WorkspaceChrome({
       ({ tool }) =>
          !remote || ['select', 'hand', 'draw', 'eraser', 'note', 'arrow', 'text'].includes(tool),
    )
-
    return (
       <div className='workspace-ui' onPointerDown={(event) => event.stopPropagation()}>
          <header className='document-bar floating-surface'>
@@ -573,8 +541,8 @@ const WorkspaceChrome = track(function WorkspaceChrome({
                type='button'
                className='brand'
                aria-label='文件選單'
-               aria-expanded={fileMenu}
-               onClick={() => setFileMenu(!fileMenu)}
+               aria-expanded={isFileMenu}
+               onClick={() => setIsFileMenu(!isFileMenu)}
             >
                <span className='brand-mark'>a</span>
                <span className='brand-word'>
@@ -609,12 +577,12 @@ const WorkspaceChrome = track(function WorkspaceChrome({
             )}
          </header>
 
-         {fileMenu && (
+         {isFileMenu && (
             <div className='file-menu floating-surface'>
                <span className='eyebrow'>你的工作空間</span>
                {remote && (
                   <>
-                     <a href='/documents'>← 我的文件</a>
+                     <Link href='/documents'>← 我的文件</Link>
                      <form action='/auth/logout' method='post' className='account-actions'>
                         <span>{remote.userName}</span>
                         <button type='submit'>登出</button>
@@ -624,18 +592,18 @@ const WorkspaceChrome = track(function WorkspaceChrome({
                <button
                   type='button'
                   onClick={() => {
-                     setLibrary(!library)
-                     setFileMenu(false)
+                     setIsLibrary(!isLibrary)
+                     setIsFileMenu(false)
                   }}
                >
                   <LayoutGrid size={16} />
-                  {library ? '隱藏' : '顯示'}元件庫
+                  {isLibrary ? '隱藏' : '顯示'}元件庫
                </button>
                <button
                   type='button'
                   onClick={() => {
                      setPanel('versions')
-                     setFileMenu(false)
+                     setIsFileMenu(false)
                   }}
                >
                   <History size={16} />
@@ -644,8 +612,8 @@ const WorkspaceChrome = track(function WorkspaceChrome({
                <button
                   type='button'
                   onClick={() => {
-                     fitCanvas()
-                     setFileMenu(false)
+                     handleFitCanvas()
+                     setIsFileMenu(false)
                   }}
                >
                   <Maximize size={16} />
@@ -655,7 +623,7 @@ const WorkspaceChrome = track(function WorkspaceChrome({
                   type='button'
                   onClick={() => {
                      setModal('help')
-                     setFileMenu(false)
+                     setIsFileMenu(false)
                   }}
                >
                   <CircleHelp size={16} />
@@ -697,9 +665,9 @@ const WorkspaceChrome = track(function WorkspaceChrome({
                <IconButton
                   icon={SlidersHorizontal}
                   label='物件與連線'
-                  active={objects}
+                  active={isObjects}
                   onClick={() => {
-                     setObjects(!objects)
+                     setIsObjects(!isObjects)
                      setPanel(null)
                   }}
                />
@@ -710,7 +678,7 @@ const WorkspaceChrome = track(function WorkspaceChrome({
                   label='留言討論'
                   active={panel === 'comments'}
                   onClick={() => {
-                     setObjects(false)
+                     setIsObjects(false)
                      setPanel(panel === 'comments' ? null : 'comments')
                   }}
                />
@@ -720,7 +688,7 @@ const WorkspaceChrome = track(function WorkspaceChrome({
                label='版本歷史'
                active={panel === 'versions'}
                onClick={() => {
-                  setObjects(false)
+                  setIsObjects(false)
                   setPanel(panel === 'versions' ? null : 'versions')
                }}
             />
@@ -737,13 +705,13 @@ const WorkspaceChrome = track(function WorkspaceChrome({
 
          <button
             type='button'
-            className={`library-toggle floating-surface ${library ? 'hidden-toggle' : ''}`}
+            className={`library-toggle floating-surface ${isLibrary ? 'hidden-toggle' : ''}`}
             aria-label='開啟元件庫'
-            onClick={() => setLibrary(true)}
+            onClick={() => setIsLibrary(true)}
          >
             <LayoutGrid size={19} />
          </button>
-         {library && (
+         {isLibrary && (
             <aside className='component-library floating-surface' aria-label='架構元件庫'>
                <header className='library-header'>
                   <div>
@@ -753,7 +721,7 @@ const WorkspaceChrome = track(function WorkspaceChrome({
                   <IconButton
                      icon={ChevronLeft}
                      label='收合元件庫'
-                     onClick={() => setLibrary(false)}
+                     onClick={() => setIsLibrary(false)}
                   />
                </header>
                <label className='search-field'>
@@ -887,7 +855,7 @@ const WorkspaceChrome = track(function WorkspaceChrome({
             </div>
          )}
 
-         {remote && objects && (
+         {remote && isObjects && (
             <aside
                className='side-panel floating-surface workspace-object-panel'
                aria-label='物件與連線設定'
@@ -897,7 +865,7 @@ const WorkspaceChrome = track(function WorkspaceChrome({
                      <SlidersHorizontal size={18} />
                      物件與連線
                   </h2>
-                  <IconButton icon={X} label='關閉物件設定' onClick={() => setObjects(false)} />
+                  <IconButton icon={X} label='關閉物件設定' onClick={() => setIsObjects(false)} />
                </header>
                <div className='workspace-panel-body'>{remote.tools}</div>
             </aside>
@@ -1117,7 +1085,10 @@ const WorkspaceChrome = track(function WorkspaceChrome({
                                                       ? message.time
                                                       : new Date(message.time).toLocaleTimeString(
                                                            'zh-TW',
-                                                           { hour: '2-digit', minute: '2-digit' },
+                                                           {
+                                                              hour: '2-digit',
+                                                              minute: '2-digit',
+                                                           },
                                                         )}
                                                 </time>
                                              </div>
@@ -1311,7 +1282,11 @@ const WorkspaceChrome = track(function WorkspaceChrome({
                      setActiveThread(null)
                   }}
                />
-               <IconButton icon={Plus} label='更多架構元件' onClick={() => setLibrary(!library)} />
+               <IconButton
+                  icon={Plus}
+                  label='更多架構元件'
+                  onClick={() => setIsLibrary(!isLibrary)}
+               />
             </nav>
          </div>
          {(currentTool === 'draw' || currentTool === 'arrow' || currentTool === 'geo') && (
@@ -1375,7 +1350,7 @@ const WorkspaceChrome = track(function WorkspaceChrome({
                type='button'
                className='zoom-percentage'
                aria-label='縮放至全部內容'
-               onClick={fitCanvas}
+               onClick={handleFitCanvas}
             >
                {Math.round(editor.getZoomLevel() * 100)}%
             </button>
@@ -1385,7 +1360,7 @@ const WorkspaceChrome = track(function WorkspaceChrome({
                onClick={() => editor.zoomIn(undefined, { animation: { duration: 150 } })}
             />
             <span className='divider' />
-            <IconButton icon={Maximize} label='檢視全部內容' onClick={fitCanvas} />
+            <IconButton icon={Maximize} label='檢視全部內容' onClick={handleFitCanvas} />
          </div>
          <button
             type='button'
@@ -1408,7 +1383,7 @@ const WorkspaceChrome = track(function WorkspaceChrome({
          )}
 
          {modal === 'share' && (
-            <ModalFrame title='一起把想法連起來' onClose={closeModal}>
+            <ModalFrame title='一起把想法連起來' onClose={handleCloseModal}>
                <div className='share-modal-body'>
                   <div className='share-illustration'>
                      <span className='avatar'>你</span>
@@ -1459,7 +1434,7 @@ const WorkspaceChrome = track(function WorkspaceChrome({
             </ModalFrame>
          )}
          {modal === 'help' && (
-            <ModalFrame title='給好想法一個空間' onClose={closeModal}>
+            <ModalFrame title='給好想法一個空間' onClose={handleCloseModal}>
                <div className='help-content'>
                   <p className='modal-description'>
                      參考 FigJam 的輕量浮動介面，為系統架構討論而設計。
@@ -1501,7 +1476,7 @@ const WorkspaceChrome = track(function WorkspaceChrome({
             </ModalFrame>
          )}
          {preview && (
-            <ModalFrame title={`版本預覽 · ${preview.name}`} onClose={closePreview} wide>
+            <ModalFrame title={`版本預覽 · ${preview.name}`} onClose={handleClosePreview} wide>
                <div className='preview-note'>
                   <Eye size={14} />
                   {preview.source === 'cloud'
@@ -1526,7 +1501,7 @@ const WorkspaceChrome = track(function WorkspaceChrome({
                         ? `世代 ${preview.generation ?? '—'} · 修訂 ${preview.revision ?? '—'} · 不會改動目前畫布`
                         : '雲端安全還原尚未串接'}
                   </span>
-                  <button type='button' className='secondary-button' onClick={closePreview}>
+                  <button type='button' className='secondary-button' onClick={handleClosePreview}>
                      返回目前畫布
                      <ChevronRight size={15} />
                   </button>
@@ -1535,4 +1510,41 @@ const WorkspaceChrome = track(function WorkspaceChrome({
          )}
       </div>
    )
-})
+}
+
+const WorkspaceChrome = track(WorkspaceChromeContent)
+
+export const WorkspaceUi = () => {
+   const [title, setTitle, titleFailed] = useLocalData(
+      'archly-local-title-v1',
+      '協作白板 · 系統架構',
+   )
+   const [threads, setThreads, threadsFailed] = useLocalData<Thread[]>(
+      'archly-local-threads-v1',
+      defaultThreads,
+   )
+   const [milestones, setMilestones, versionsFailed] = useLocalData<Milestone[]>(
+      'archly-local-milestones-v1',
+      [],
+   )
+   const [starred, setStarred] = useLocalData('archly-local-star-v1', false)
+   return (
+      <WorkspaceChrome
+         local={{
+            title,
+            setTitle,
+            threads,
+            setThreads,
+            milestones,
+            setMilestones,
+            starred,
+            setStarred,
+            failed: titleFailed || threadsFailed || versionsFailed,
+         }}
+      />
+   )
+}
+
+export const SyncedWorkspaceUi = (props: SyncedWorkspaceProps) => {
+   return <WorkspaceChrome remote={props} />
+}

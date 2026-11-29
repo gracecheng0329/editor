@@ -1,9 +1,9 @@
-import { createHash, createHmac, randomUUID } from 'node:crypto'
-import { createServer } from 'node:http'
-import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { build } from 'esbuild'
+import { createHash, createHmac, randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { createClient } from '@supabase/supabase-js'
+import { build } from 'esbuild'
 
 const root = new URL('../', import.meta.url).pathname
 const credentials = JSON.parse(
@@ -17,7 +17,6 @@ const port = 8791
 const anon = createClient(url, credentials.anonKey, { auth: { persistSession: false } })
 const admin = createClient(url, credentials.serviceKey, { auth: { persistSession: false } })
 let closed = false
-
 const page = `<!doctype html>
 <html lang="zh-Hant">
 <meta charset="utf-8">
@@ -28,7 +27,6 @@ const page = `<!doctype html>
 <script id="s4-config" data-url="${url}" data-anon-key="${credentials.anonKey}"></script>
 <script src="/client.js"></script>
 </html>`
-
 const testClient = await build({
    absWorkingDir: root,
    entryPoints: ['tests/s4/realtime-browser-client.ts'],
@@ -37,8 +35,7 @@ const testClient = await build({
    platform: 'browser',
    write: false,
 })
-
-function psql(sql) {
+const psql = (sql) => {
    const result = spawnSync(
       'container',
       [
@@ -58,8 +55,7 @@ function psql(sql) {
    if (result.status !== 0)
       throw new Error(`Could not configure the temporary Realtime probe: ${result.stderr.trim()}`)
 }
-
-function sqlIdentifierSafe() {
+const sqlIdentifierSafe = () => {
    return `create table if not exists public.s4_realtime_probe_comments (
       id uuid primary key,
       document_id uuid not null,
@@ -125,8 +121,7 @@ function sqlIdentifierSafe() {
    grant execute on function public.s4_publish_probe_comment(uuid, uuid, text) to service_role;
    notify pgrst, 'reload schema';`
 }
-
-function cleanup() {
+const cleanup = () => {
    if (closed) return
    psql(`drop policy if exists s4_private_document_broadcast on realtime.messages;
       drop function if exists public.s4_can_subscribe_document();
@@ -134,45 +129,39 @@ function cleanup() {
       drop table if exists public.s4_realtime_probe_comments;`)
    closed = true
 }
-
-function send(response, status, value) {
+const send = (response, status, value) => {
    response.writeHead(status, {
       'content-type': 'application/json; charset=utf-8',
       'cache-control': 'no-store',
    })
    response.end(JSON.stringify(value))
 }
-
-async function body(request) {
+const body = async (request) => {
    let raw = ''
    for await (const chunk of request) {
       raw += chunk
-      if (raw.length > 32_000) throw new Error('Request body too large')
+      if (raw.length > 32000) throw new Error('Request body too large')
    }
    return raw ? JSON.parse(raw) : {}
 }
-
-function bearer(request) {
+const bearer = (request) => {
    const match = /^Bearer\s+(.+)$/i.exec(request.headers.authorization ?? '')
    return match?.[1] ?? null
 }
-
-function decodePayload(jwt) {
+const decodePayload = (jwt) => {
    try {
       return JSON.parse(Buffer.from(jwt.split('.')[1], 'base64url').toString('utf8'))
    } catch {
       return {}
    }
 }
-
-function signJwt(payload) {
+const signJwt = (payload) => {
    const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url')
    const encoded = Buffer.from(JSON.stringify(payload)).toString('base64url')
    const input = `${header}.${encoded}`
    return `${input}.${createHmac('sha256', credentials.jwtSecret).update(input).digest('base64url')}`
 }
-
-async function access(documentId, shareToken, accessToken) {
+const access = async (documentId, shareToken, accessToken) => {
    let user = null
    let sessionId = null
    if (accessToken) {
@@ -198,7 +187,6 @@ async function access(documentId, shareToken, accessToken) {
       if (!editor.error && editor.data === true)
          return { user, sessionId, role: 'editor', shareHash: null }
    }
-
    if (shareToken?.length !== 43) return null
    const resolved = await anon.rpc('resolve_document_share', { share_token: shareToken })
    if (resolved.error || resolved.data?.id !== documentId) return null
@@ -209,8 +197,7 @@ async function access(documentId, shareToken, accessToken) {
       shareHash: createHash('sha256').update(shareToken).digest('hex'),
    }
 }
-
-function ticket(identity, documentId, expired = false) {
+const ticket = (identity, documentId, expired = false) => {
    const now = Math.floor(Date.now() / 1000)
    const exp = expired ? now - 30 : now + (identity.role === 'viewer' ? 45 : 300)
    const payload = {
@@ -227,8 +214,7 @@ function ticket(identity, documentId, expired = false) {
    if (identity.shareHash) payload.share_hash = identity.shareHash
    return { accessToken: signJwt(payload), expiresAt: exp * 1000, role: identity.role }
 }
-
-async function handler(request, response) {
+const handler = async (request, response) => {
    const requestUrl = new URL(request.url, `http://127.0.0.1:${port}`)
    if (request.method === 'GET' && requestUrl.pathname === '/health') {
       response.writeHead(200)
@@ -315,7 +301,6 @@ async function handler(request, response) {
    }
    send(response, 404, { error: 'not_found' })
 }
-
 psql(sqlIdentifierSafe())
 const server = createServer((request, response) => {
    void handler(request, response).catch(() => send(response, 500, { error: 'request_failed' }))

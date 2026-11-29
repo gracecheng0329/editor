@@ -1,27 +1,40 @@
 'use client'
-import { useCallback, useEffect, useState } from 'react'
 
-type Settings = { enabled: boolean; editors: { user_id: string; display_name: string }[] }
-export function AccessSettings({ id }: { id: string }) {
-   const [settings, setSettings] = useState<Settings | null>(null)
+import { useCallback, useEffect, useState } from 'react'
+import { type AccessSettingsData, readAccessSettings, readShareToken } from '@/lib/document-data'
+import { useLatestRequest } from '@/lib/use-latest-request'
+
+type AccessSettingsProps = { id: string }
+
+export const AccessSettings = ({ id }: AccessSettingsProps) => {
+   const [settings, setSettings] = useState<AccessSettingsData | null>(null)
    const [userId, setUserId] = useState('')
    const [link, setLink] = useState('')
    const [error, setError] = useState('')
-   const [busy, setBusy] = useState(false)
+   const [isBusy, setIsBusy] = useState(false)
+   const startRequest = useLatestRequest()
    const path = `/api/documents/${encodeURIComponent(id)}`
    const editorsPath = `/api/docs/${encodeURIComponent(id)}/editors`
    const load = useCallback(async () => {
-      const response = await fetch(editorsPath, { cache: 'no-store' })
-      if (!response.ok) throw new Error('無法載入存取設定，請再試一次。')
-      setSettings(await response.json())
-   }, [editorsPath])
+      const signal = startRequest()
+      try {
+         const response = await fetch(editorsPath, { cache: 'no-store', signal })
+         if (!response.ok) throw new Error('無法載入存取設定，請再試一次。')
+         const value: unknown = await response.json()
+         if (!signal.aborted) {
+            setSettings(readAccessSettings(value))
+            setError('')
+         }
+      } catch {
+         if (!signal.aborted) setError('無法載入存取設定，請再試一次。')
+      }
+   }, [editorsPath, startRequest])
    useEffect(() => {
-      void Promise.resolve()
-         .then(load)
-         .catch(() => setError('無法載入存取設定，請再試一次。'))
+      void Promise.resolve().then(load)
    }, [load])
-   async function change(action: 'share' | 'disable' | 'invite' | 'revoke', editorId?: string) {
-      setBusy(true)
+   const change = async (action: 'share' | 'disable' | 'invite' | 'revoke', editorId?: string) => {
+      if (isBusy) return
+      setIsBusy(true)
       setError('')
       try {
          let endpoint: string
@@ -43,8 +56,8 @@ export function AccessSettings({ id }: { id: string }) {
                   : '操作未完成，請再試一次。',
             )
          if (action === 'share') {
-            const result = await response.json()
-            setLink(`${window.location.origin}/share#${result.token}`)
+            const result: unknown = await response.json()
+            setLink(`${window.location.origin}/share#${readShareToken(result)}`)
          }
          if (action === 'disable') setLink('')
          if (action === 'invite') setUserId('')
@@ -52,7 +65,7 @@ export function AccessSettings({ id }: { id: string }) {
       } catch (failure) {
          setError(failure instanceof Error ? failure.message : '操作未完成，請再試一次。')
       } finally {
-         setBusy(false)
+         setIsBusy(false)
       }
    }
    return (
@@ -61,19 +74,12 @@ export function AccessSettings({ id }: { id: string }) {
          {error && (
             <p role='alert'>
                {error}{' '}
-               <button
-                  type='button'
-                  className='plain-button'
-                  onClick={() =>
-                     void load()
-                        .then(() => setError(''))
-                        .catch(() => setError('無法載入存取設定，請再試一次。'))
-                  }
-               >
+               <button type='button' className='plain-button' onClick={() => void load()}>
                   重新載入設定
                </button>
             </p>
          )}
+         {!settings && !error && <p role='status'>正在載入存取設定…</p>}
          {settings && (
             <>
                <p>
@@ -84,7 +90,7 @@ export function AccessSettings({ id }: { id: string }) {
                <button
                   type='button'
                   className='primary-button'
-                  disabled={busy}
+                  disabled={isBusy}
                   onClick={() => void change('share')}
                >
                   {settings.enabled ? '重新產生觀看連結' : '啟用觀看連結'}
@@ -93,7 +99,7 @@ export function AccessSettings({ id }: { id: string }) {
                   <button
                      type='button'
                      className='plain-button'
-                     disabled={busy}
+                     disabled={isBusy}
                      onClick={() => void change('disable')}
                   >
                      撤銷觀看連結
@@ -128,7 +134,7 @@ export function AccessSettings({ id }: { id: string }) {
                         required
                         onChange={(event) => setUserId(event.target.value)}
                      />
-                     <button type='submit' className='primary-button' disabled={busy}>
+                     <button type='submit' className='primary-button' disabled={isBusy}>
                         授予編輯資格
                      </button>
                   </div>
@@ -141,7 +147,7 @@ export function AccessSettings({ id }: { id: string }) {
                         <button
                            type='button'
                            className='plain-button'
-                           disabled={busy}
+                           disabled={isBusy}
                            onClick={() => void change('revoke', editor.user_id)}
                         >
                            撤銷編輯資格

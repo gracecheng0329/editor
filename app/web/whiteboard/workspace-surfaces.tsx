@@ -3,22 +3,20 @@
 import { X } from 'lucide-react'
 import { type ReactNode, useEffect, useRef } from 'react'
 
-export function ModalFrame({
-   title,
-   onClose,
-   children,
-   wide = false,
-}: {
+type ModalFrameProps = {
    title: string
    onClose: () => void
    children: ReactNode
    wide?: boolean
-}) {
+}
+
+export const ModalFrame = ({ title, onClose, children, wide = false }: ModalFrameProps) => {
    const closeRef = useRef<HTMLButtonElement>(null)
    useEffect(() => {
       const previous = document.activeElement
       closeRef.current?.focus()
       const onKey = (event: KeyboardEvent) => {
+         if (event.isComposing) return
          if (event.key === 'Escape') {
             event.preventDefault()
             event.stopPropagation()

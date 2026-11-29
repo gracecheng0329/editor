@@ -12,7 +12,9 @@ test('comment API rejects a document request without a session or share link', a
    expect(await response.json()).toEqual({ error: 'UNAUTHENTICATED' })
 })
 
-test('Postgres comments enforce document access and keep object anchor history', async ({ request }) => {
+test('Postgres comments enforce document access and keep object anchor history', async ({
+   request,
+}) => {
    const owner = await registeredUser(true, 'Comment owner')
    const editor = await registeredUser(true, 'Comment editor')
    const viewer = await registeredUser(true, 'Comment viewer')
@@ -60,7 +62,13 @@ test('Postgres comments enforce document access and keep object anchor history',
       const anonymousRead = await list(`${path}?shareToken=${shareToken}`)
       expect(anonymousRead.status()).toBe(200)
       expect((await anonymousRead.json()).canWrite).toBe(false)
-      expect((await request.get(`/api/documents/${secondDocument.data.id}/comments?shareToken=${shareToken}`)).status()).toBe(403)
+      expect(
+         (
+            await request.get(
+               `/api/documents/${secondDocument.data.id}/comments?shareToken=${shareToken}`,
+            )
+         ).status(),
+      ).toBe(403)
       expect((await list(path, viewerHeaders)).status()).toBe(403)
       expect((await list(path, strangerHeaders)).status()).toBe(403)
       expect((await list(path, editorHeaders)).status()).toBe(200)
@@ -144,10 +152,9 @@ test('Postgres comments enforce document access and keep object anchor history',
          world: { x: 220, y: 120 },
          exists: false,
       })
-      expect(afterDelete.threads[0].messages.map((message: { body: string }) => message.body)).toEqual([
-         'Object stays linked by stable ID',
-         'A signed-in share viewer can reply',
-      ])
+      expect(
+         afterDelete.threads[0].messages.map((message: { body: string }) => message.body),
+      ).toEqual(['Object stays linked by stable ID', 'A signed-in share viewer can reply'])
 
       const restored = await request.patch(path, {
          headers: { Authorization: `Bearer ${ownerSession.data.session?.access_token}` },
@@ -209,7 +216,10 @@ test('Postgres comments enforce document access and keep object anchor history',
    }
 })
 
-test('separate document pages receive and persist a real shared discussion', async ({ browser, request }) => {
+test('separate document pages receive and persist a real shared discussion', async ({
+   browser,
+   request,
+}) => {
    const owner = await registeredUser(true, 'Discussion owner')
    const viewer = await registeredUser(true, 'Discussion viewer')
    const ownerContext = await browser.newContext()
@@ -217,7 +227,9 @@ test('separate document pages receive and persist a real shared discussion', asy
    const anonymousContext = await browser.newContext()
    const origin = 'http://127.0.0.1:3103'
    try {
-      await ownerContext.addCookies(owner.browserCookies().map((cookie) => ({ ...cookie, url: origin })))
+      await ownerContext.addCookies(
+         owner.browserCookies().map((cookie) => ({ ...cookie, url: origin })),
+      )
       const created = await ownerContext.request.post('/api/documents', {
          headers: { Origin: origin },
          data: { title: 'Browser discussion' },
@@ -230,7 +242,9 @@ test('separate document pages receive and persist a real shared discussion', asy
       })
       expect(share.error).toBeNull()
       const shareToken = share.data?.token as string
-      await viewerContext.addCookies(viewer.browserCookies().map((cookie) => ({ ...cookie, url: origin })))
+      await viewerContext.addCookies(
+         viewer.browserCookies().map((cookie) => ({ ...cookie, url: origin })),
+      )
 
       const ownerPage = await ownerContext.newPage()
       const viewerPage = await viewerContext.newPage()

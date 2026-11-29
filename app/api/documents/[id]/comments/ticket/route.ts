@@ -1,14 +1,26 @@
 import { NextResponse } from 'next/server'
-import { documentCommentAccess, makeCommentRealtimeTicket, safeShareToken } from '@/lib/document-comments'
+import {
+   documentCommentAccess,
+   makeCommentRealtimeTicket,
+   safeShareToken,
+} from '@/lib/document-comments'
 import { fail } from '@/lib/documents'
-import { validOrigin } from '@/lib/http'
+import { readJsonObject, validOrigin } from '@/lib/http'
 import { uuid } from '@/lib/sharing'
-
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+export const POST = async (
+   request: Request,
+   {
+      params,
+   }: {
+      params: Promise<{
+         id: string
+      }>
+   },
+) => {
    if (!validOrigin(request)) return fail('FORBIDDEN', 403)
    const { id } = await params
    if (!uuid(id)) return fail('NOT_FOUND', 404)
-   const input = await request.json().catch(() => null)
+   const input = await readJsonObject(request)
    const shareToken = safeShareToken(input?.shareToken)
    try {
       const access = await documentCommentAccess(request, id, shareToken)

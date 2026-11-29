@@ -1,20 +1,25 @@
-export const instant = false
-
 import Link from 'next/link'
-import { createClient } from '@/lib/supabase/server'
+import { identity } from '@/lib/documents'
 import { userDisplayName } from '@/lib/user-display-name'
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ auth?: string }> }) {
+export const instant = false
+
+type HomePageProps = {
+   searchParams: Promise<{
+      auth?: string
+   }>
+}
+
+const HomePage = async ({ searchParams }: HomePageProps) => {
    const { auth } = await searchParams
    let user = null
+   let isUnavailable = false
    try {
-      const client = await createClient()
-      const result = await client.auth.getUser()
-      user = result.data.user
+      const result = await identity()
+      user = result.user
    } catch {
-      // Keep the public homepage available when auth is unavailable.
+      isUnavailable = true
    }
-
    return (
       <main className='product-page'>
          <nav className='product-nav'>
@@ -27,6 +32,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
             <p className='eyebrow'>ARCHITECTURE, TOGETHER</p>
             <h1>把想法連成架構。</h1>
             <p>用一份白板整理系統設計，為團隊討論留下清楚的起點。</p>
+            {isUnavailable && <p role='alert'>登入服務暫時無法使用，請稍後再試。</p>}
             {!user && auth === 'failed' && (
                <div role='alert' className='notice'>
                   登入未完成，請再試一次。 <a href='/auth/login'>重新登入</a>
@@ -60,3 +66,5 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
       </main>
    )
 }
+
+export default HomePage

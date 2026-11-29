@@ -19,15 +19,13 @@ const assets = {
       throw new Error('G0 assets are out of scope')
    },
 }
-
-interface RetainedContent {
+type RetainedContent = {
    sourceRoom: string
    generation: number
    labels: string[]
    document: TLStoreSnapshot
 }
-
-function PreviewContents() {
+const PreviewContents = () => {
    const editor = useEditor()
    const labels = useValue(
       'preview labels',
@@ -45,25 +43,21 @@ function PreviewContents() {
       </output>
    )
 }
-
-function Controls({
-   connectionStatus,
-   room,
-   token,
-   retained,
-}: {
+type ControlsProps = {
    connectionStatus: string
    room: string
    token: string
    retained: RetainedContent | null
-}) {
+}
+
+const Controls = ({ connectionStatus, room, token, retained }: ControlsProps) => {
    const editor = useEditor()
    const shapes = useValue('G0 shapes', () => editor.getCurrentPageShapes(), [editor])
    const readonly = useValue('G0 readonly', () => editor.getInstanceState().isReadonly, [editor])
    const [label, setLabel] = useState('OWNER-TV02')
    const [checkpoint, setCheckpoint] = useState<G0Checkpoint | null>(null)
    const [preview, setPreview] = useState<G0Checkpoint | null>(null)
-   const [saveError, setSaveError] = useState(false)
+   const [isSaveError, setIsSaveError] = useState(false)
    const confirmed = useValue(
       'confirmed document',
       () =>
@@ -111,7 +105,7 @@ function Controls({
          <output aria-label='保存狀態'>
             {connectionStatus === 'offline'
                ? '離線／待同步'
-               : saveError
+               : isSaveError
                  ? '保存失敗'
                  : confirmed
                    ? '已確認持久化'
@@ -159,7 +153,7 @@ function Controls({
             type='button'
             disabled={readonly || connectionStatus !== 'online'}
             onClick={async () => {
-               setSaveError(false)
+               setIsSaveError(false)
                try {
                   const response = await fetch(
                      `http://127.0.0.1:8787/rooms/${room}/snapshots?token=${encodeURIComponent(token)}`,
@@ -168,7 +162,7 @@ function Controls({
                   if (!response.ok) throw new Error('Checkpoint failed')
                   setCheckpoint(await response.json())
                } catch {
-                  setSaveError(true)
+                  setIsSaveError(true)
                }
             }}
          >
@@ -237,11 +231,12 @@ function Controls({
       </section>
    )
 }
+type G0SyncCanvasProps = { room: string; token: string }
 
-export default function G0SyncCanvas({ room, token }: { room: string; token: string }) {
+const G0SyncCanvas = ({ room, token }: G0SyncCanvasProps) => {
    const editorRef = useRef<Editor | null>(null)
    const generation = useRef(0)
-   const [conflict, setConflict] = useState(false)
+   const [isConflict, setIsConflict] = useState(false)
    const [retained, setRetained] = useState<RetainedContent | null>(null)
    const uri = useCallback(async () => {
       // Public preflight: stop BEFORE reconnect can rebase or discard the old local document.
@@ -262,7 +257,7 @@ export default function G0SyncCanvas({ room, token }: { room: string; token: str
             })
             editor.updateInstanceState({ isReadonly: true })
          }
-         setConflict(true)
+         setIsConflict(true)
          // Pause this connection attempt until the user leaves the retained document.
          // useSync cleanup disposes its adapter; never replay into a new generation.
          return new Promise<string>(() => {})
@@ -275,7 +270,7 @@ export default function G0SyncCanvas({ room, token }: { room: string; token: str
       uri,
       assets,
    })
-   if (conflict && !retained) return <p role='alert'>世代已變更，請重新取得存取資格。</p>
+   if (isConflict && !retained) return <p role='alert'>世代已變更，請重新取得存取資格。</p>
    if (store.status !== 'synced-remote')
       return <p role='status'>{store.status === 'error' ? '同步連線失敗' : '正在連接同步服務…'}</p>
    return (
@@ -300,3 +295,5 @@ export default function G0SyncCanvas({ room, token }: { room: string; token: str
       </main>
    )
 }
+
+export default G0SyncCanvas

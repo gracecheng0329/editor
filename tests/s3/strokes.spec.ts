@@ -3,7 +3,7 @@ import { registeredUser } from '../s1/sharing-fixtures'
 import { checkpointRecords, openObjectPanel, test } from '../s2/canvas-fixtures'
 import { attemptReadOnlyStrokeWrite } from '../s2/sync-probe'
 
-async function drawStroke(page: import('@playwright/test').Page, x: number, y: number) {
+const drawStroke = async (page: import('@playwright/test').Page, x: number, y: number) => {
    const canvas = page.locator('.tl-canvas').first()
    const bounds = await canvas.boundingBox()
    if (!bounds) throw new Error('Canvas drawing surface is not visible')
@@ -16,22 +16,18 @@ async function drawStroke(page: import('@playwright/test').Page, x: number, y: n
    await page.mouse.up()
    return { start, end }
 }
-
 test('collaborators draw strokes with different colors and thicknesses', async ({
    participants: { alice, bob },
 }) => {
    await openObjectPanel(alice)
    await openObjectPanel(bob)
-
    await alice.getByLabel('筆畫顏色').selectOption('blue')
    await alice.getByLabel('筆畫粗細').selectOption('l')
    await alice.getByRole('button', { name: '自由手繪工具', exact: true }).click()
    await drawStroke(alice, 440, 300)
-
    await expect(alice.getByLabel('畫布筆畫').getByRole('listitem')).toHaveCount(1)
    await expect(bob.getByLabel('畫布筆畫')).toContainText('藍色')
    await expect(bob.getByLabel('畫布筆畫')).toContainText('粗')
-
    await bob.getByLabel('筆畫顏色').selectOption('red')
    await bob.getByLabel('筆畫粗細').selectOption('s')
    await bob.getByRole('button', { name: '自由手繪工具', exact: true }).click()
@@ -40,7 +36,6 @@ test('collaborators draw strokes with different colors and thicknesses', async (
    await expect(alice.getByLabel('畫布筆畫')).toContainText('細')
    await expect(alice.getByLabel('畫布筆畫').getByRole('listitem')).toHaveCount(2)
    await expect(bob.getByLabel('保存狀態')).toHaveText('已確認持久化')
-
    const records = Object.values(await checkpointRecords(alice))
       .filter((record) => record.typeName === 'shape' && record.type === 'draw')
       .map((record) => record.props)
@@ -51,35 +46,29 @@ test('collaborators draw strokes with different colors and thicknesses', async (
       ]),
    )
 })
-
 test('a stroke moves, scales and deletes as one object, and erasing it removes the whole stroke', async ({
    participants: { alice, bob },
 }) => {
    await openObjectPanel(alice)
    await openObjectPanel(bob)
-
    await alice.getByLabel('筆畫顏色').selectOption('blue')
    await alice.getByLabel('筆畫粗細').selectOption('l')
    await alice.getByRole('button', { name: '自由手繪工具', exact: true }).click()
    await drawStroke(alice, 440, 300)
-
    await bob.getByLabel('筆畫顏色').selectOption('red')
    await bob.getByLabel('筆畫粗細').selectOption('s')
    await bob.getByRole('button', { name: '自由手繪工具', exact: true }).click()
    const redStroke = await drawStroke(bob, 440, 470)
    await expect(alice.getByLabel('畫布筆畫').getByRole('listitem')).toHaveCount(2)
-
    await alice.getByRole('button', { name: /選取筆畫 藍色/ }).click()
    const x = Number(await alice.getByLabel('物件 x').inputValue())
    await alice.getByLabel('物件 x').fill(String(x + 80))
    await alice.getByLabel('物件寬度').fill('240')
    await expect(bob.getByLabel('畫布筆畫')).toContainText(`x:${x + 80}`)
    await expect(bob.getByLabel('畫布筆畫')).toContainText('240 ×')
-
    await alice.getByRole('button', { name: '刪除選取物件', exact: true }).click()
    await expect(alice.getByLabel('畫布筆畫').getByRole('listitem')).toHaveCount(1)
    await expect(bob.getByLabel('畫布筆畫').getByRole('listitem')).toHaveCount(1)
-
    await bob.getByRole('button', { name: '整筆橡皮擦工具', exact: true }).click()
    const middle = {
       x: (redStroke.start.x + redStroke.end.x) / 2,
@@ -92,7 +81,6 @@ test('a stroke moves, scales and deletes as one object, and erasing it removes t
    await expect(alice.getByLabel('畫布筆畫').getByRole('listitem')).toHaveCount(0)
    await expect(bob.getByLabel('畫布筆畫').getByRole('listitem')).toHaveCount(0)
 })
-
 test('a confirmed stroke survives page reload and a real sync service restart', async ({
    participants: { alice, closeBob },
 }) => {
@@ -102,7 +90,6 @@ test('a confirmed stroke survives page reload and a real sync service restart', 
    await alice.getByRole('button', { name: '自由手繪工具', exact: true }).click()
    await drawStroke(alice, 440, 300)
    await expect(alice.getByLabel('保存狀態')).toHaveText('已確認持久化')
-
    const checkpoint = await checkpointRecords(alice)
    expect(
       Object.values(checkpoint).some(
@@ -113,7 +100,6 @@ test('a confirmed stroke survives page reload and a real sync service restart', 
             record.props.size === 'xl',
       ),
    ).toBe(true)
-
    await closeBob()
    const restart = await fetch('http://127.0.0.1:8790/restart', {
       method: 'POST',
@@ -122,14 +108,12 @@ test('a confirmed stroke survives page reload and a real sync service restart', 
    expect(restart.status).toBe(200)
    const runtimes = await restart.json()
    expect(runtimes.runtimeId).not.toBe(runtimes.previousRuntimeId)
-
    await alice.reload()
    await openObjectPanel(alice)
    await expect(alice.getByLabel('畫布筆畫')).toContainText('綠色')
    await expect(alice.getByLabel('畫布筆畫')).toContainText('特粗')
    await expect(alice.getByLabel('保存狀態')).toHaveText('已確認持久化')
 })
-
 test('the sync service rejects a viewer stroke write sent through the public store API', async ({
    browser,
 }) => {
@@ -153,7 +137,6 @@ test('the sync service rejects a viewer stroke write sent through the public sto
       })
       expect(share.error).toBeNull()
       expect(typeof share.data?.token).toBe('string')
-
       const ownerPage = await ownerContext.newPage()
       await ownerPage.goto(`/documents/${document.id}`)
       await openObjectPanel(ownerPage)
@@ -162,7 +145,6 @@ test('the sync service rejects a viewer stroke write sent through the public sto
       await ownerPage.getByRole('button', { name: '自由手繪工具', exact: true }).click()
       await drawStroke(ownerPage, 440, 300)
       await expect(ownerPage.getByLabel('保存狀態')).toHaveText('已確認持久化')
-
       const viewerPage = await viewerContext.newPage()
       await viewerPage.goto(`/share#${share.data.token}`)
       await expect(viewerPage.getByLabel('分享畫布')).toBeVisible()
@@ -175,14 +157,12 @@ test('the sync service rejects a viewer stroke write sent through the public sto
       await expect(
          viewerPage.getByRole('button', { name: '重做我的操作', exact: true }),
       ).toHaveCount(0)
-
       await attemptReadOnlyStrokeWrite(
          browser,
          document.id,
          share.data.token,
          'Unauthorized stroke write',
       )
-
       await ownerPage.reload()
       await openObjectPanel(ownerPage)
       await expect(ownerPage.getByLabel('畫布筆畫').getByRole('listitem')).toHaveCount(1)

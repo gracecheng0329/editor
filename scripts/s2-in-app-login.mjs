@@ -16,8 +16,7 @@ const cookieName = new RegExp(`^${cookiePrefix}(?:\\.\\d+)?$`)
 const csrf = randomBytes(32).toString('hex')
 const directory = '.s2-remote'
 mkdirSync(directory, { recursive: true, mode: 0o700 })
-
-function identities() {
+const identities = () => {
    try {
       return JSON.parse(readFileSync(`${directory}/captured-identities.json`, 'utf8'))
    } catch (error) {
@@ -25,11 +24,11 @@ function identities() {
       throw error
    }
 }
-function save(path, value) {
+const save = (path, value) => {
    writeFileSync(path, JSON.stringify(value, null, 2), { mode: 0o600 })
    chmodSync(path, 0o600)
 }
-function cookies(request) {
+const cookies = (request) => {
    return new Map(
       (request.headers.cookie ?? '').split(';').flatMap((part) => {
          const separator = part.indexOf('=')
@@ -40,7 +39,7 @@ function cookies(request) {
       }),
    )
 }
-function page(message = '') {
+const page = (message = '') => {
    const ids = identities()
    return `<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>S2 測試帳號登入</title>
 <style>body{font:17px system-ui;max-width:760px;margin:48px auto;padding:24px;line-height:1.6}button,a{display:inline-block;margin:8px;padding:10px 16px}output{display:block}</style>

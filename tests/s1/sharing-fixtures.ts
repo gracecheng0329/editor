@@ -11,10 +11,9 @@ const url = 'http://127.0.0.1:54321'
 export const anonymous = () =>
    createClient(url, credentials.anonKey, { auth: { persistSession: false } })
 export const admin = createClient(url, credentials.serviceKey, { auth: { persistSession: false } })
-
 // Trusted provider fixtures exist only in the local test database. Password
 // sessions are real Auth sessions; this does not simulate the OAuth smoke test.
-export async function registeredUser(github = true, displayName = `GitHub ${randomUUID()}`) {
+export const registeredUser = async (github = true, displayName = `GitHub ${randomUUID()}`) => {
    const email = `${randomUUID()}@example.test`
    const password = randomUUID()
    const created = await admin.auth.admin.createUser({
@@ -68,7 +67,7 @@ export async function registeredUser(github = true, displayName = `GitHub ${rand
          headers: { cookie: [...cookies].map(([name, value]) => `${name}=${value}`).join('; ') },
          browserCookies: () =>
             [...cookies].map(([name, value]) => ({ name, value, url: 'http://127.0.0.1:3101' })),
-         async cleanup() {
+         cleanup: async () => {
             await admin.from('documents').delete().eq('owner_id', id)
             await admin.auth.admin.deleteUser(id)
          },

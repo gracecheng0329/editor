@@ -2,32 +2,30 @@ import { expect, test } from '@playwright/test'
 import { registeredUser } from '../s1/sharing-fixtures'
 import { addNode, checkpointRecords, openObjectPanel } from './canvas-fixtures'
 
-async function sessionToken(
+const sessionToken = async (
    request: import('@playwright/test').APIRequestContext,
    documentId: string,
-) {
+) => {
    const response = await request.get(`/api/documents/${documentId}/sync-session`)
    expect(response.status()).toBe(200)
    return (await response.json()).accessToken as string
 }
-
-async function createVersion(
+const createVersion = async (
    request: import('@playwright/test').APIRequestContext,
    documentId: string,
    token: string,
    name: string,
    operationId = crypto.randomUUID(),
-) {
+) => {
    return request.post(`http://127.0.0.1:8789/documents/${documentId}/versions`, {
       headers: { Origin: 'http://127.0.0.1:3102', Authorization: `Bearer ${token}` },
       data: { name, operationId },
    })
 }
-
 test('milestone contract isolates documents and survives a Durable Object restart', async ({
    browser,
 }) => {
-   test.setTimeout(45_000)
+   test.setTimeout(45000)
    const owner = await registeredUser(false)
    const editor = await registeredUser(true)
    const context = await browser.newContext()
@@ -99,7 +97,6 @@ test('milestone contract isolates documents and survives a Durable Object restar
          signature_hex: '0'.repeat(64),
       })
       expect(forgedRpc.error).not.toBeNull()
-
       const forged = await context.request.post(
          `http://127.0.0.1:8789/documents/${first.id}/versions`,
          {
@@ -121,7 +118,6 @@ test('milestone contract isolates documents and survives a Durable Object restar
          },
       )
       expect(anonymous.status()).toBe(401)
-
       const replay = await createVersion(
          context.request,
          first.id,
@@ -161,7 +157,6 @@ test('milestone contract isolates documents and survives a Durable Object restar
          'Cross-document attempt',
       )
       expect(foreignCreate.status()).toBe(404)
-
       const restart = await fetch('http://127.0.0.1:8790/restart', {
          method: 'POST',
          headers: { Authorization: `Bearer ${process.env.SYNC_TEST_SECRET}` },
@@ -187,7 +182,6 @@ test('milestone contract isolates documents and survives a Durable Object restar
       )
       expect(list.status()).toBe(200)
       expect((await list.json()).versions).toHaveLength(2)
-
       const share = await owner.client.rpc('set_document_share', {
          target_id: first.id,
          enable: true,
@@ -216,7 +210,6 @@ test('milestone contract isolates documents and survives a Durable Object restar
          },
       )
       expect(viewerCreate.status()).toBe(403)
-
       const page = await context.newPage()
       const editorPage = await editorContext.newPage()
       await page.goto(`/documents/${first.id}`)
@@ -254,7 +247,6 @@ test('milestone contract isolates documents and survives a Durable Object restar
       await expect(page.getByRole('dialog')).toHaveCount(0)
       await openObjectPanel(page)
       await expect(page.getByLabel('畫布節點')).toContainText('After the milestone')
-
       const viewerPage = await viewerContext.newPage()
       viewerPage.on('pageerror', (error) => console.error('Viewer page error', error.message))
       await viewerPage.goto(`/share#${share.data.token}`)

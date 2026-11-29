@@ -1,7 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { type NextRequest, NextResponse } from 'next/server'
-
-export async function proxy(request: NextRequest) {
+export const proxy = async (request: NextRequest) => {
    let response = NextResponse.next({ request })
    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
       return response
@@ -11,7 +10,7 @@ export async function proxy(request: NextRequest) {
       {
          cookies: {
             getAll: () => request.cookies.getAll(),
-            setAll(values) {
+            setAll: (values) => {
                values.forEach(({ name, value }) => {
                   request.cookies.set(name, value)
                })
@@ -25,9 +24,7 @@ export async function proxy(request: NextRequest) {
    )
    try {
       await supabase.auth.getUser()
-   } catch {
-      /* The route handles service failures. */
-   }
+   } catch {}
    response.headers.set('Cache-Control', 'private, no-store')
    return response
 }

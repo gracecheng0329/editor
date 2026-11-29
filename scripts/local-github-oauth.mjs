@@ -1,8 +1,7 @@
 import { readFile, stat } from 'node:fs/promises'
 import { parseEnv } from 'node:util'
-
 // An optional, private dotenv file; never source it as executable shell code.
-export async function localGithubOAuth(path) {
+export const localGithubOAuth = async (path) => {
    let settings
    try {
       const info = await stat(path)

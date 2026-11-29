@@ -2,28 +2,38 @@
 
 import { Database, Globe, HardDrive, Layers3, type LucideIcon, Server } from 'lucide-react'
 import { BaseBoxShapeUtil, HTMLContainer, type TLShape, useEditor, useValue } from 'tldraw'
-
 import { architectureNodeProps } from '../../../packages/canvas/schema'
-
 export const NODE_KINDS = {
    client: { label: '用戶端', description: 'Web 與行動裝置', icon: Globe, color: 'blue' },
    service: { label: '服務', description: 'API 與應用程式', icon: Server, color: 'purple' },
    database: { label: '資料庫', description: '結構化資料儲存', icon: Database, color: 'green' },
    storage: { label: '儲存空間', description: '檔案與物件儲存', icon: HardDrive, color: 'orange' },
    queue: { label: '訊息佇列', description: '事件與非同步任務', icon: Layers3, color: 'pink' },
-} satisfies Record<string, { label: string; description: string; icon: LucideIcon; color: string }>
-
+} satisfies Record<
+   string,
+   {
+      label: string
+      description: string
+      icon: LucideIcon
+      color: string
+   }
+>
 export type NodeKind = keyof typeof NODE_KINDS
-
 declare module 'tldraw' {
    interface TLGlobalShapePropsMap {
-      'architecture-node': { w: number; h: number; title: string; subtitle: string; kind: NodeKind }
+      'architecture-node': {
+         w: number
+         h: number
+         title: string
+         subtitle: string
+         kind: NodeKind
+      }
    }
 }
-
 export type ArchitectureNode = TLShape<'architecture-node'>
+type NodeContentProps = { shape: ArchitectureNode }
 
-function NodeContent({ shape }: { shape: ArchitectureNode }) {
+const NodeContent = ({ shape }: NodeContentProps) => {
    const editor = useEditor()
    const editing = useValue(
       'editing architecture node',
@@ -73,7 +83,6 @@ function NodeContent({ shape }: { shape: ArchitectureNode }) {
       </HTMLContainer>
    )
 }
-
 export class ArchitectureNodeUtil extends BaseBoxShapeUtil<ArchitectureNode> {
    static override type = 'architecture-node' as const
    static override props = architectureNodeProps
@@ -92,5 +101,4 @@ export class ArchitectureNodeUtil extends BaseBoxShapeUtil<ArchitectureNode> {
       return path
    }
 }
-
 export const architectureShapeUtils = [ArchitectureNodeUtil]

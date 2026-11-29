@@ -1,11 +1,10 @@
 import { fail } from '@/lib/documents'
-import { validOrigin } from '@/lib/http'
+import { readJsonObject, validOrigin } from '@/lib/http'
 import { createClient } from '@/lib/supabase/server'
-
-export async function POST(request: Request) {
+export const POST = async (request: Request) => {
    if (!validOrigin(request)) return fail('FORBIDDEN', 403)
    try {
-      const body = await request.json().catch(() => null)
+      const body = await readJsonObject(request)
       if (typeof body?.token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(body.token))
          return fail('NOT_FOUND', 404)
       const client = await createClient()

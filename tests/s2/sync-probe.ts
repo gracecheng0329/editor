@@ -2,15 +2,14 @@ import { type Browser, expect } from '@playwright/test'
 import { build } from 'esbuild'
 
 let bundle: Promise<string> | undefined
-
 /** Independent client served only by Playwright, never by the deployed application. */
-async function attemptReadOnlyMutation(
+const attemptReadOnlyMutation = async (
    browser: Browser,
    documentId: string,
    shareToken: string,
    title: string,
    kind: 'node' | 'stroke',
-) {
+) => {
    bundle ??= build({
       entryPoints: ['tests/s2/fixtures/sync-probe.tsx'],
       bundle: true,
@@ -69,7 +68,9 @@ async function attemptReadOnlyMutation(
          await expect(page.getByLabel('Probe status')).toHaveText('synced-remote')
       } catch (error) {
          const status = await page.getByLabel('Probe status').textContent()
-         throw new Error(`Sync probe status ${status}; ${diagnostics.join(' | ')}`, { cause: error })
+         throw new Error(`Sync probe status ${status}; ${diagnostics.join(' | ')}`, {
+            cause: error,
+         })
       }
       const result = page.getByLabel(kind === 'stroke' ? 'Probe strokes' : 'Probe nodes')
       await expect(result).toContainText(kind === 'stroke' ? 'green' : 'Orders API')
@@ -82,21 +83,19 @@ async function attemptReadOnlyMutation(
       await context.close()
    }
 }
-
-export function attemptReadOnlyWrite(
+export const attemptReadOnlyWrite = (
    browser: Browser,
    documentId: string,
    shareToken: string,
    title: string,
-) {
+) => {
    return attemptReadOnlyMutation(browser, documentId, shareToken, title, 'node')
 }
-
-export function attemptReadOnlyStrokeWrite(
+export const attemptReadOnlyStrokeWrite = (
    browser: Browser,
    documentId: string,
    shareToken: string,
    title: string,
-) {
+) => {
    return attemptReadOnlyMutation(browser, documentId, shareToken, title, 'stroke')
 }

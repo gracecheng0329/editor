@@ -1,4 +1,5 @@
 'use client'
+
 import { useSync } from '@tldraw/sync'
 import {
    type MutableRefObject,
@@ -33,7 +34,6 @@ import { SyncedWorkspaceUi, WorkspaceUnavailable } from '@/app/web/whiteboard/wo
 import { syncedBindingUtils } from './arrow-binding'
 import { DocumentComments } from './comments'
 import { ObjectTools } from './object-tools'
-
 export type DocumentWorkspace = {
    title: string
    heading: ReactNode
@@ -42,7 +42,6 @@ export type DocumentWorkspace = {
    userName: string
    isSharing: boolean
 }
-
 const assets = {
    upload: async (): Promise<never> => {
       throw new Error('目前不支援上傳資產。')
@@ -52,7 +51,10 @@ const shapeUtils = [...defaultShapeUtils, ...architectureShapeUtils]
 type Checkpoint = {
    generation: number
    revision: number
-   snapshot: { store: SerializedStore<TLRecord>; schema: unknown }
+   snapshot: {
+      store: SerializedStore<TLRecord>
+      schema: unknown
+   }
 }
 type MilestoneResponse = {
    id: string
@@ -64,7 +66,10 @@ type MilestoneResponse = {
    sdkVersion: string
    generation: number
    revision: number
-   snapshot: { store: SerializedStore<TLRecord>; schema: unknown }
+   snapshot: {
+      store: SerializedStore<TLRecord>
+      schema: unknown
+   }
 }
 type RetainedContent = {
    documentId: string
@@ -72,19 +77,7 @@ type RetainedContent = {
    generation: number | null
    snapshot: TLStoreSnapshot
 }
-
-function CanvasControls({
-   documentId,
-   shareToken,
-   connectionStatus,
-   confirm,
-   onConfirmed,
-   onRestoreCompleted,
-   generationNotice,
-   workspace,
-   roomURL,
-   accessToken,
-}: {
+type CanvasControlsProps = {
    documentId: string
    shareToken: string
    workspace: DocumentWorkspace
@@ -95,7 +88,20 @@ function CanvasControls({
    generationNotice: string
    roomURL: string
    accessToken: MutableRefObject<string>
-}) {
+}
+
+const CanvasControls = ({
+   documentId,
+   shareToken,
+   connectionStatus,
+   confirm,
+   onConfirmed,
+   onRestoreCompleted,
+   generationNotice,
+   workspace,
+   roomURL,
+   accessToken,
+}: CanvasControlsProps) => {
    const editor = useEditor()
    const canvasRecords = useValue('canvas document', () => editor.store.serialize('document'), [
       editor,
@@ -125,7 +131,7 @@ function CanvasControls({
    )
    const [name, setName] = useState('應用服務')
    const [checkpoint, setCheckpoint] = useState<Checkpoint | null>(null)
-   const [error, setError] = useState(false)
+   const [isError, setIsError] = useState(false)
    const [retry, setRetry] = useState(0)
    const [milestones, setMilestones] = useState<MilestoneResponse[]>([])
    const [automaticSnapshotStatus, setAutomaticSnapshotStatus] = useState<{
@@ -133,25 +139,25 @@ function CanvasControls({
       nextAttemptAt: number | null
    }>({ status: 'saved', nextAttemptAt: null })
    const [milestoneError, setMilestoneError] = useState('')
-   const [milestonePending, setMilestonePending] = useState(false)
-   const [restorePending, setRestorePending] = useState(false)
+   const [isMilestonePending, setIsMilestonePending] = useState(false)
+   const [isRestorePending, setIsRestorePending] = useState(false)
    const milestoneOperationIds = useRef(new Map<string, string>())
    const restoreOperationIds = useRef(new Map<string, string>())
    const confirmed = checkpoint !== null && isEqual(canvasRecords, checkpoint.snapshot.store)
-   // biome-ignore lint/correctness/useExhaustiveDependencies: Each document edit or retry must cancel stale checkpoint requests and restart confirmation.
+   // Each document edit or retry cancels stale checkpoint requests and restarts confirmation.
    useEffect(() => {
       if (connectionStatus !== 'online' || confirmed) return
       const controller = new AbortController()
       let timer: ReturnType<typeof setTimeout>
-      async function check() {
+      const check = async () => {
          try {
             const value = await confirm(controller.signal)
             if (controller.signal.aborted) return
             setCheckpoint(value)
-            setError(false)
+            setIsError(false)
          } catch {
             if (controller.signal.aborted) return
-            setError(true)
+            setIsError(true)
          }
          if (!controller.signal.aborted) timer = setTimeout(check, 1000)
       }
@@ -227,7 +233,7 @@ function CanvasControls({
          if (!confirmed) throw new Error('畫布尚未確認保存')
          const operationId = milestoneOperationIds.current.get(name) ?? crypto.randomUUID()
          milestoneOperationIds.current.set(name, operationId)
-         setMilestonePending(true)
+         setIsMilestonePending(true)
          setMilestoneError('')
          try {
             const response = await fetch(`${roomURL}/versions`, {
@@ -264,7 +270,7 @@ function CanvasControls({
             setMilestoneError(message)
             throw error
          } finally {
-            setMilestonePending(false)
+            setIsMilestonePending(false)
          }
       },
       [accessToken, confirmed, roomURL],
@@ -274,7 +280,7 @@ function CanvasControls({
          if (!confirmed) throw new Error('目前畫布尚未確認保存，請稍候再還原。')
          const operationId = restoreOperationIds.current.get(versionId) ?? crypto.randomUUID()
          restoreOperationIds.current.set(versionId, operationId)
-         setRestorePending(true)
+         setIsRestorePending(true)
          setMilestoneError('')
          try {
             const response = await fetch(`${roomURL}/restore`, {
@@ -320,7 +326,7 @@ function CanvasControls({
             onRestoreCompleted(result.generation as number)
             await refreshMilestones()
          } finally {
-            setRestorePending(false)
+            setIsRestorePending(false)
          }
       },
       [accessToken, confirmed, onRestoreCompleted, refreshMilestones, roomURL],
@@ -386,8 +392,8 @@ function CanvasControls({
          restoreVersion={restoreVersion}
          automaticSnapshotStatus={automaticSnapshotStatus}
          canRestore={workspace.role === 'owner'}
-         restorePending={restorePending}
-         milestonePending={milestonePending}
+         restorePending={isRestorePending}
+         milestonePending={isMilestonePending}
          milestoneCanCreate={confirmed}
          milestoneError={milestoneError}
          status={
@@ -398,14 +404,14 @@ function CanvasControls({
                <output aria-label='保存狀態'>
                   {connectionStatus !== 'online'
                      ? '離線／待同步'
-                     : error
+                     : isError
                        ? '保存失敗／待同步'
                        : confirmed
                          ? '已確認持久化'
                          : '尚未確認保存'}
                </output>
                {generationNotice && <output aria-label='畫布還原狀態'>{generationNotice}</output>}
-               {error && (
+               {isError && (
                   <button type='button' onClick={() => setRetry((value) => value + 1)}>
                      重試保存
                   </button>
@@ -516,16 +522,18 @@ function CanvasControls({
       />
    )
 }
+type ReadonlyCanvasProps = { readOnly: boolean }
 
-function ReadonlyCanvas({ readOnly }: { readOnly: boolean }) {
+const ReadonlyCanvas = ({ readOnly }: ReadonlyCanvasProps) => {
    const editor = useEditor()
    useEffect(() => {
       editor.updateInstanceState({ isReadonly: readOnly })
    }, [editor, readOnly])
    return null
 }
+type AccessDeniedProps = { title: string; viewer: boolean }
 
-function AccessDenied({ title, viewer }: { title: string; viewer: boolean }) {
+const AccessDenied = ({ title, viewer }: AccessDeniedProps) => {
    return (
       <section className='whiteboard-app document-workspace' aria-label='畫布存取已撤銷'>
          <div className='workspace-ui'>
@@ -553,14 +561,12 @@ function AccessDenied({ title, viewer }: { title: string; viewer: boolean }) {
       </section>
    )
 }
-
-function VersionPreviewModal({
-   version,
-   onClose,
-}: {
+type VersionPreviewModalProps = {
    version: MilestoneResponse
    onClose: () => void
-}) {
+}
+
+const VersionPreviewModal = ({ version, onClose }: VersionPreviewModalProps) => {
    return (
       <ModalFrame title={`版本預覽 · ${version.name}`} onClose={onClose} wide>
          <div className='preview-note'>唯讀歷史畫布 · 與目前協作房間隔離</div>
@@ -592,18 +598,14 @@ function VersionPreviewModal({
       </ModalFrame>
    )
 }
-
-function SyncUnavailable({
-   workspace,
-   title,
-   viewer,
-   onRetry,
-}: {
+type SyncUnavailableProps = {
    workspace: DocumentWorkspace | null
    title: string
    viewer: boolean
    onRetry: () => void
-}) {
+}
+
+const SyncUnavailable = ({ workspace, title, viewer, onRetry }: SyncUnavailableProps) => {
    if (!workspace || viewer)
       return (
          <section className='whiteboard-app document-workspace' aria-label='分享畫布'>
@@ -636,355 +638,25 @@ function SyncUnavailable({
       </WorkspaceUnavailable>
    )
 }
-
-type Identity = { id: string; name: string }
-function ConnectedCanvas({
-   documentId,
-   identity,
-   onRetry,
-   shareToken,
-   viewerTitle,
-   workspace,
-}: {
-   workspace: DocumentWorkspace | null
-   documentId: string
-   identity: Identity
-   onRetry: () => void
-   shareToken: string
-   viewerTitle: string
-}) {
-   const viewer = workspace === null
-   const title = workspace?.title ?? viewerTitle
-   const [readOnly, setReadOnly] = useState(viewer)
-   const [accessDenied, setAccessDenied] = useState(false)
-   const users = useMemo(() => {
-      const colors = ['#4f46e5', '#be185d', '#047857', '#b45309', '#0369a1', '#7e22ce']
-      const color =
-         colors[
-            Array.from(identity.id).reduce(
-               (hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0,
-               0,
-            ) % colors.length
-         ]
-      return {
-         currentUser: atom('authenticated user', {
-            id: createUserId(identity.id),
-            name: identity.name,
-            color,
-            imageUrl: '',
-            typeName: 'user' as const,
-            meta: {},
-         }),
-      }
-   }, [identity])
-   const token = useRef('')
-   const editorRef = useRef<Editor | null>(null)
-   const generation = useRef<number | null>(null)
-   const expectedGeneration = useRef<number | null>(null)
-   const confirmedRecords = useRef<SerializedStore<TLRecord> | null>(null)
-   const reconnectPaused = useRef(false)
-   const [retained, setRetained] = useState<RetainedContent | null>(null)
-   const [generationNotice, setGenerationNotice] = useState('')
-   const rememberConfirmed = useCallback((store: SerializedStore<TLRecord>) => {
-      confirmedRecords.current = store
-   }, [])
-   const rememberRestoreGeneration = useCallback((nextGeneration: number) => {
-      expectedGeneration.current = nextGeneration
-   }, [])
-   const pauseForRetainedChanges = useCallback(
-      (reason: RetainedContent['reason'], currentGeneration: number | null) => {
-         const editor = editorRef.current
-         if (!editor) return false
-         const records = editor.store.serialize('document')
-         const hasPendingChanges =
-            confirmedRecords.current === null || !isEqual(records, confirmedRecords.current)
-         if (!hasPendingChanges) return false
-         setRetained({
-            documentId,
-            reason,
-            generation: currentGeneration,
-            snapshot: editor.store.getStoreSnapshot('document'),
-         })
-         editor.updateInstanceState({ isReadonly: true })
-         setReadOnly(true)
-         if (reason === 'access') setAccessDenied(true)
-         reconnectPaused.current = true
-         return true
-      },
-      [documentId],
-   )
-   const base = process.env.NEXT_PUBLIC_SYNC_URL
-   const roomURL = `${base}/documents/${encodeURIComponent(documentId)}`
-   const reloadAuthoritativeGeneration = useCallback(
-      async (nextGeneration: number) => {
-         const editor = editorRef.current
-         if (!editor) throw new Error('畫布尚未準備好重新載入')
-         const headers: Record<string, string> = viewer
-            ? { 'X-Share-Token': shareToken }
-            : { Authorization: `Bearer ${token.current}` }
-         const response = await fetch(`${roomURL}/checkpoint`, {
-            method: 'POST',
-            headers,
-            cache: 'no-store',
-         })
-         if (!response.ok) throw new Error('無法載入還原後的畫布')
-         const checkpoint = (await response.json()) as Checkpoint
-         if (checkpoint.generation !== nextGeneration)
-            throw new Error('畫布世代仍在變更，請重試連線')
-         const initiatedHere = expectedGeneration.current === nextGeneration
-         editor.loadSnapshot(checkpoint.snapshot as TLStoreSnapshot)
-         confirmedRecords.current = checkpoint.snapshot.store
-         generation.current = nextGeneration
-         expectedGeneration.current = null
-         setGenerationNotice(initiatedHere ? '版本已還原並載入新畫布' : '文件已還原，已載入新世代')
-      },
-      [roomURL, shareToken, viewer],
-   )
-   const uri = useCallback(async () => {
-      const pause = () => new Promise<string>(() => {})
-      if (reconnectPaused.current) return pause()
-      const makeUrl = (ticket: string) => {
-         const url = new URL(roomURL)
-         url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
-         url.searchParams.set('ticket', ticket)
-         return url.toString()
-      }
-      const acceptTicket = async (issued: Response, viewerTicket: boolean) => {
-         if (!issued.ok) throw new Error('無法取得畫布連線資格')
-         const session = (await issued.json()) as { ticket?: string; generation?: unknown }
-         if (
-            !session.ticket ||
-            !Number.isSafeInteger(session.generation) ||
-            (session.generation as number) < 0
-         )
-            throw new Error('無效的畫布連線資格')
-         const nextGeneration = session.generation as number
-         if (generation.current !== null && generation.current !== nextGeneration) {
-            const editor = editorRef.current
-            const hasPendingChanges =
-               !viewer &&
-               editor !== null &&
-               (confirmedRecords.current === null ||
-                  !isEqual(editor.store.serialize('document'), confirmedRecords.current))
-            if (hasPendingChanges) {
-               pauseForRetainedChanges('generation', nextGeneration)
-               if (reconnectPaused.current) return pause()
-            } else {
-               await reloadAuthoritativeGeneration(nextGeneration)
-            }
-         }
-         generation.current = nextGeneration
-         setReadOnly(viewerTicket)
-         setAccessDenied(false)
-         return makeUrl(session.ticket)
-      }
-      const issueShareTicket = async () => {
-         const issued = await fetch(`${roomURL}/session`, {
-            method: 'POST',
-            headers: { 'X-Share-Token': shareToken },
-            cache: 'no-store',
-         })
-         if (!issued.ok) {
-            if ([401, 403, 404].includes(issued.status)) setAccessDenied(true)
-            throw new Error('分享連結無效或已撤銷')
-         }
-         return acceptTicket(issued, true)
-      }
-      if (viewer) return issueShareTicket()
-
-      const response = await fetch(
-         `/api/documents/${encodeURIComponent(documentId)}/sync-session`,
-         { cache: 'no-store' },
-      )
-      if (!response.ok) {
-         if ([401, 403, 404].includes(response.status)) {
-            if (pauseForRetainedChanges('access', generation.current)) return pause()
-         }
-         if (shareToken && [401, 403, 404].includes(response.status)) return issueShareTicket()
-         if ([401, 403, 404].includes(response.status)) setAccessDenied(true)
-         throw new Error('無法取得文件存取資格')
-      }
-      const session = await response.json()
-      token.current = session.accessToken
-      const issued = await fetch(`${roomURL}/session`, {
-         method: 'POST',
-         headers: { Authorization: `Bearer ${token.current}` },
-         cache: 'no-store',
-      })
-      if (!issued.ok) {
-         if ([401, 403, 404].includes(issued.status)) {
-            if (pauseForRetainedChanges('access', generation.current)) return pause()
-         }
-         if (shareToken && [401, 403, 404].includes(issued.status)) return issueShareTicket()
-         if ([401, 403, 404].includes(issued.status)) setAccessDenied(true)
-         throw new Error('無法取得畫布連線資格')
-      }
-      return acceptTicket(issued, false)
-   }, [
-      documentId,
-      pauseForRetainedChanges,
-      reloadAuthoritativeGeneration,
-      roomURL,
-      shareToken,
-      viewer,
-   ])
-   const confirm = useCallback(
-      async (signal: AbortSignal): Promise<Checkpoint> => {
-         const response = await fetch(`${roomURL}/checkpoint`, {
-            method: 'POST',
-            headers: { Authorization: `Bearer ${token.current}` },
-            cache: 'no-store',
-            signal,
-         })
-         if (!response.ok) throw new Error('保存確認失敗')
-         return response.json()
-      },
-      [roomURL],
-   )
-   const store = useSync({ uri, assets, shapeUtils, bindingUtils: syncedBindingUtils, users })
-   if (accessDenied && !retained) return <AccessDenied title={title} viewer={readOnly} />
-   if (store.status !== 'synced-remote')
-      return store.status === 'error' ? (
-         <SyncUnavailable workspace={workspace} title={title} viewer={readOnly} onRetry={onRetry} />
-      ) : (
-         <section
-            className='whiteboard-app document-workspace'
-            aria-label={viewer ? '分享畫布' : '文件畫布'}
-         >
-            <p role='status'>正在連接同步服務…</p>
-         </section>
-      )
-   return (
-      <section
-         className='whiteboard-app document-workspace'
-         aria-label={readOnly ? '分享畫布' : '文件畫布'}
-      >
-         <Tldraw
-            store={store}
-            shapeUtils={shapeUtils}
-            bindingUtils={syncedBindingUtils}
-            hideUi
-            onMount={(editor) => {
-               editorRef.current = editor
-               editor.updateInstanceState({ isGridMode: true, isReadonly: readOnly })
-               return () => {
-                  if (editorRef.current === editor) editorRef.current = null
-               }
-            }}
-         >
-            <ReadonlyCanvas readOnly={readOnly} />
-            {readOnly ? (
-               <ViewerCanvasControls
-                  documentId={documentId}
-                  shareToken={shareToken}
-                  connectionStatus={store.connectionStatus}
-                  title={title}
-                  retained={retained}
-               />
-            ) : (
-               workspace && (
-                  <CanvasControls
-                     documentId={documentId}
-                     shareToken={shareToken}
-                     workspace={workspace}
-                     connectionStatus={store.connectionStatus}
-                     confirm={confirm}
-                     onConfirmed={rememberConfirmed}
-                     onRestoreCompleted={rememberRestoreGeneration}
-                     generationNotice={generationNotice}
-                     roomURL={roomURL}
-                     accessToken={token}
-                  />
-               )
-            )}
-         </Tldraw>
-      </section>
-   )
+type Identity = {
+   id: string
+   name: string
 }
-
-export default function SyncCanvas({
-   documentId,
-   workspace,
-}: {
-   documentId: string
-   workspace: DocumentWorkspace
-}) {
-   const [attempt, setAttempt] = useState(0)
-   const [identity, setIdentity] = useState<Identity | null>(null)
-   const [failed, setFailed] = useState(false)
-   const [shareToken, setShareToken] = useState('')
-   // biome-ignore lint/correctness/useExhaustiveDependencies: Changing attempt explicitly retries session acquisition after a failure.
-   useEffect(() => {
-      const controller = new AbortController()
-      const fragment = window.location.hash.slice(1)
-      setShareToken(/^[A-Za-z0-9_-]{43}$/.test(fragment) ? fragment : '')
-      fetch(`/api/documents/${encodeURIComponent(documentId)}/sync-session`, {
-         cache: 'no-store',
-         signal: controller.signal,
-      })
-         .then((response) => {
-            if (!response.ok) throw new Error()
-            return response.json()
-         })
-         .then((session) => setIdentity(session.user))
-         .catch(() => {
-            if (!controller.signal.aborted) setFailed(true)
-         })
-      return () => controller.abort()
-   }, [documentId, attempt])
-   if (!process.env.NEXT_PUBLIC_SYNC_URL)
-      return (
-         <WorkspaceUnavailable {...workspace}>
-            <p role='alert'>畫布同步服務尚未設定。</p>
-         </WorkspaceUnavailable>
-      )
-   if (failed)
-      return (
-         <WorkspaceUnavailable {...workspace}>
-            <p role='status'>同步連線失敗，請重試。</p>
-            <button
-               type='button'
-               onClick={() => {
-                  setFailed(false)
-                  setAttempt((value) => value + 1)
-               }}
-            >
-               重新連線
-            </button>
-         </WorkspaceUnavailable>
-      )
-   if (!identity)
-      return (
-         <WorkspaceUnavailable {...workspace}>
-            <p role='status'>正在連接同步服務…</p>
-         </WorkspaceUnavailable>
-      )
-   return (
-      <ConnectedCanvas
-         key={attempt}
-         workspace={workspace}
-         identity={identity}
-         documentId={documentId}
-         shareToken={shareToken}
-         viewerTitle={workspace.title}
-         onRetry={() => setAttempt((value) => value + 1)}
-      />
-   )
-}
-
-function ViewerCanvasControls({
-   documentId,
-   shareToken,
-   connectionStatus,
-   retained,
-   title,
-}: {
+type ViewerCanvasControlsProps = {
    documentId: string
    shareToken: string
    connectionStatus: string
    retained: RetainedContent | null
    title: string
-}) {
+}
+
+const ViewerCanvasControls = ({
+   documentId,
+   shareToken,
+   connectionStatus,
+   retained,
+   title,
+}: ViewerCanvasControlsProps) => {
    const editor = useEditor()
    const nodes = useValue(
       'viewer canvas nodes',
@@ -1002,11 +674,11 @@ function ViewerCanvasControls({
             .filter((shape): shape is TLDrawShape => shape.type === 'draw'),
       [editor],
    )
-   const [historyOpen, setHistoryOpen] = useState(false)
+   const [isHistoryOpen, setIsHistoryOpen] = useState(false)
    const [versions, setVersions] = useState<Array<Omit<MilestoneResponse, 'snapshot'>>>([])
    const [selectedVersion, setSelectedVersion] = useState<MilestoneResponse | null>(null)
    const [historyError, setHistoryError] = useState('')
-   const [loadingVersion, setLoadingVersion] = useState(false)
+   const [isLoadingVersion, setIsLoadingVersion] = useState(false)
    const loadVersions = useCallback(async () => {
       const response = await fetch(
          `${process.env.NEXT_PUBLIC_SYNC_URL}/documents/${encodeURIComponent(documentId)}/versions`,
@@ -1016,7 +688,9 @@ function ViewerCanvasControls({
          },
       )
       if (!response.ok) throw new Error('無法載入歷史版本')
-      const result = (await response.json()) as { versions?: Array<Record<string, unknown>> }
+      const result = (await response.json()) as {
+         versions?: Array<Record<string, unknown>>
+      }
       setVersions(
          (result.versions ?? []).map((item) => ({
             id: String(item.id),
@@ -1037,13 +711,13 @@ function ViewerCanvasControls({
       setHistoryError('')
    }, [documentId, shareToken])
    useEffect(() => {
-      if (!historyOpen) return
+      if (!isHistoryOpen) return
       void loadVersions().catch((error: unknown) =>
          setHistoryError(error instanceof Error ? error.message : '無法載入歷史版本'),
       )
-   }, [historyOpen, loadVersions])
+   }, [isHistoryOpen, loadVersions])
    const previewVersion = async (id: string) => {
-      setLoadingVersion(true)
+      setIsLoadingVersion(true)
       setHistoryError('')
       try {
          const response = await fetch(
@@ -1077,7 +751,7 @@ function ViewerCanvasControls({
       } catch (error) {
          setHistoryError(error instanceof Error ? error.message : '無法預覽版本')
       } finally {
-         setLoadingVersion(false)
+         setIsLoadingVersion(false)
       }
    }
    return (
@@ -1105,21 +779,25 @@ function ViewerCanvasControls({
             <button
                type='button'
                aria-label='版本歷史'
-               onClick={() => setHistoryOpen((open) => !open)}
+               onClick={() => setIsHistoryOpen((open) => !open)}
             >
                版本歷史
             </button>
          </div>
-         {historyOpen && (
+         {isHistoryOpen && (
             <aside className='side-panel floating-surface' aria-label='版本面板'>
                <header className='panel-header'>
                   <h2>版本歷史</h2>
-                  <button type='button' aria-label='關閉側欄' onClick={() => setHistoryOpen(false)}>
+                  <button
+                     type='button'
+                     aria-label='關閉側欄'
+                     onClick={() => setIsHistoryOpen(false)}
+                  >
                      關閉
                   </button>
                </header>
                {historyError && <p role='alert'>{historyError}</p>}
-               {loadingVersion && <p role='status'>載入版本中…</p>}
+               {isLoadingVersion && <p role='status'>載入版本中…</p>}
                <div className='version-list'>
                   {versions.map((version) => (
                      <button
@@ -1216,16 +894,353 @@ function ViewerCanvasControls({
       </div>
    )
 }
+type ConnectedCanvasProps = {
+   workspace: DocumentWorkspace | null
+   documentId: string
+   identity: Identity
+   onRetry: () => void
+   shareToken: string
+   viewerTitle: string
+}
 
-export function SharedSyncCanvas({
+const ConnectedCanvas = ({
    documentId,
+   identity,
+   onRetry,
    shareToken,
-   title,
-}: {
+   viewerTitle,
+   workspace,
+}: ConnectedCanvasProps) => {
+   const viewer = workspace === null
+   const title = workspace?.title ?? viewerTitle
+   const [isReadOnly, setIsReadOnly] = useState(viewer)
+   const [isAccessDenied, setIsAccessDenied] = useState(false)
+   const users = useMemo(() => {
+      const colors = ['#4f46e5', '#be185d', '#047857', '#b45309', '#0369a1', '#7e22ce']
+      const color =
+         colors[
+            Array.from(identity.id).reduce(
+               (hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0,
+               0,
+            ) % colors.length
+         ]
+      return {
+         currentUser: atom('authenticated user', {
+            id: createUserId(identity.id),
+            name: identity.name,
+            color,
+            imageUrl: '',
+            typeName: 'user' as const,
+            meta: {},
+         }),
+      }
+   }, [identity])
+   const token = useRef('')
+   const editorRef = useRef<Editor | null>(null)
+   const generation = useRef<number | null>(null)
+   const expectedGeneration = useRef<number | null>(null)
+   const confirmedRecords = useRef<SerializedStore<TLRecord> | null>(null)
+   const reconnectPaused = useRef(false)
+   const [retained, setRetained] = useState<RetainedContent | null>(null)
+   const [generationNotice, setGenerationNotice] = useState('')
+   const handleRememberConfirmed = useCallback((store: SerializedStore<TLRecord>) => {
+      confirmedRecords.current = store
+   }, [])
+   const handleRememberRestoreGeneration = useCallback((nextGeneration: number) => {
+      expectedGeneration.current = nextGeneration
+   }, [])
+   const pauseForRetainedChanges = useCallback(
+      (reason: RetainedContent['reason'], currentGeneration: number | null) => {
+         const editor = editorRef.current
+         if (!editor) return false
+         const records = editor.store.serialize('document')
+         const hasPendingChanges =
+            confirmedRecords.current === null || !isEqual(records, confirmedRecords.current)
+         if (!hasPendingChanges) return false
+         setRetained({
+            documentId,
+            reason,
+            generation: currentGeneration,
+            snapshot: editor.store.getStoreSnapshot('document'),
+         })
+         editor.updateInstanceState({ isReadonly: true })
+         setIsReadOnly(true)
+         if (reason === 'access') setIsAccessDenied(true)
+         reconnectPaused.current = true
+         return true
+      },
+      [documentId],
+   )
+   const base = process.env.NEXT_PUBLIC_SYNC_URL
+   const roomURL = `${base}/documents/${encodeURIComponent(documentId)}`
+   const reloadAuthoritativeGeneration = useCallback(
+      async (nextGeneration: number) => {
+         const editor = editorRef.current
+         if (!editor) throw new Error('畫布尚未準備好重新載入')
+         const headers: Record<string, string> = viewer
+            ? { 'X-Share-Token': shareToken }
+            : { Authorization: `Bearer ${token.current}` }
+         const response = await fetch(`${roomURL}/checkpoint`, {
+            method: 'POST',
+            headers,
+            cache: 'no-store',
+         })
+         if (!response.ok) throw new Error('無法載入還原後的畫布')
+         const checkpoint = (await response.json()) as Checkpoint
+         if (checkpoint.generation !== nextGeneration)
+            throw new Error('畫布世代仍在變更，請重試連線')
+         const initiatedHere = expectedGeneration.current === nextGeneration
+         editor.loadSnapshot(checkpoint.snapshot as TLStoreSnapshot)
+         confirmedRecords.current = checkpoint.snapshot.store
+         generation.current = nextGeneration
+         expectedGeneration.current = null
+         setGenerationNotice(initiatedHere ? '版本已還原並載入新畫布' : '文件已還原，已載入新世代')
+      },
+      [roomURL, shareToken, viewer],
+   )
+   const uri = useCallback(async () => {
+      const pause = () => new Promise<string>(() => {})
+      if (reconnectPaused.current) return pause()
+      const makeUrl = (ticket: string) => {
+         const url = new URL(roomURL)
+         url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
+         url.searchParams.set('ticket', ticket)
+         return url.toString()
+      }
+      const acceptTicket = async (issued: Response, viewerTicket: boolean) => {
+         if (!issued.ok) throw new Error('無法取得畫布連線資格')
+         const session = (await issued.json()) as {
+            ticket?: string
+            generation?: unknown
+         }
+         if (
+            !session.ticket ||
+            !Number.isSafeInteger(session.generation) ||
+            (session.generation as number) < 0
+         )
+            throw new Error('無效的畫布連線資格')
+         const nextGeneration = session.generation as number
+         if (generation.current !== null && generation.current !== nextGeneration) {
+            const editor = editorRef.current
+            const hasPendingChanges =
+               !viewer &&
+               editor !== null &&
+               (confirmedRecords.current === null ||
+                  !isEqual(editor.store.serialize('document'), confirmedRecords.current))
+            if (hasPendingChanges) {
+               pauseForRetainedChanges('generation', nextGeneration)
+               if (reconnectPaused.current) return pause()
+            } else {
+               await reloadAuthoritativeGeneration(nextGeneration)
+            }
+         }
+         generation.current = nextGeneration
+         setIsReadOnly(viewerTicket)
+         setIsAccessDenied(false)
+         return makeUrl(session.ticket)
+      }
+      const issueShareTicket = async () => {
+         const issued = await fetch(`${roomURL}/session`, {
+            method: 'POST',
+            headers: { 'X-Share-Token': shareToken },
+            cache: 'no-store',
+         })
+         if (!issued.ok) {
+            if ([401, 403, 404].includes(issued.status)) setIsAccessDenied(true)
+            throw new Error('分享連結無效或已撤銷')
+         }
+         return acceptTicket(issued, true)
+      }
+      if (viewer) return issueShareTicket()
+      const response = await fetch(
+         `/api/documents/${encodeURIComponent(documentId)}/sync-session`,
+         { cache: 'no-store' },
+      )
+      if (!response.ok) {
+         if ([401, 403, 404].includes(response.status)) {
+            if (pauseForRetainedChanges('access', generation.current)) return pause()
+         }
+         if (shareToken && [401, 403, 404].includes(response.status)) return issueShareTicket()
+         if ([401, 403, 404].includes(response.status)) setIsAccessDenied(true)
+         throw new Error('無法取得文件存取資格')
+      }
+      const session = await response.json()
+      token.current = session.accessToken
+      const issued = await fetch(`${roomURL}/session`, {
+         method: 'POST',
+         headers: { Authorization: `Bearer ${token.current}` },
+         cache: 'no-store',
+      })
+      if (!issued.ok) {
+         if ([401, 403, 404].includes(issued.status)) {
+            if (pauseForRetainedChanges('access', generation.current)) return pause()
+         }
+         if (shareToken && [401, 403, 404].includes(issued.status)) return issueShareTicket()
+         if ([401, 403, 404].includes(issued.status)) setIsAccessDenied(true)
+         throw new Error('無法取得畫布連線資格')
+      }
+      return acceptTicket(issued, false)
+   }, [
+      documentId,
+      pauseForRetainedChanges,
+      reloadAuthoritativeGeneration,
+      roomURL,
+      shareToken,
+      viewer,
+   ])
+   const confirm = useCallback(
+      async (signal: AbortSignal): Promise<Checkpoint> => {
+         const response = await fetch(`${roomURL}/checkpoint`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token.current}` },
+            cache: 'no-store',
+            signal,
+         })
+         if (!response.ok) throw new Error('保存確認失敗')
+         return response.json()
+      },
+      [roomURL],
+   )
+   const store = useSync({ uri, assets, shapeUtils, bindingUtils: syncedBindingUtils, users })
+   if (isAccessDenied && !retained) return <AccessDenied title={title} viewer={isReadOnly} />
+   if (store.status !== 'synced-remote')
+      return store.status === 'error' ? (
+         <SyncUnavailable
+            workspace={workspace}
+            title={title}
+            viewer={isReadOnly}
+            onRetry={onRetry}
+         />
+      ) : (
+         <section
+            className='whiteboard-app document-workspace'
+            aria-label={viewer ? '分享畫布' : '文件畫布'}
+         >
+            <p role='status'>正在連接同步服務…</p>
+         </section>
+      )
+   return (
+      <section
+         className='whiteboard-app document-workspace'
+         aria-label={isReadOnly ? '分享畫布' : '文件畫布'}
+      >
+         <Tldraw
+            store={store}
+            shapeUtils={shapeUtils}
+            bindingUtils={syncedBindingUtils}
+            hideUi
+            onMount={(editor) => {
+               editorRef.current = editor
+               editor.updateInstanceState({ isGridMode: true, isReadonly: isReadOnly })
+               return () => {
+                  if (editorRef.current === editor) editorRef.current = null
+               }
+            }}
+         >
+            <ReadonlyCanvas readOnly={isReadOnly} />
+            {isReadOnly ? (
+               <ViewerCanvasControls
+                  documentId={documentId}
+                  shareToken={shareToken}
+                  connectionStatus={store.connectionStatus}
+                  title={title}
+                  retained={retained}
+               />
+            ) : (
+               workspace && (
+                  <CanvasControls
+                     documentId={documentId}
+                     shareToken={shareToken}
+                     workspace={workspace}
+                     connectionStatus={store.connectionStatus}
+                     confirm={confirm}
+                     onConfirmed={handleRememberConfirmed}
+                     onRestoreCompleted={handleRememberRestoreGeneration}
+                     generationNotice={generationNotice}
+                     roomURL={roomURL}
+                     accessToken={token}
+                  />
+               )
+            )}
+         </Tldraw>
+      </section>
+   )
+}
+type SyncCanvasProps = {
+   documentId: string
+   workspace: DocumentWorkspace
+}
+
+const SyncCanvas = ({ documentId, workspace }: SyncCanvasProps) => {
+   const [attempt, setAttempt] = useState(0)
+   const [identity, setIdentity] = useState<Identity | null>(null)
+   const [isFailed, setIsFailed] = useState(false)
+   const [shareToken, setShareToken] = useState('')
+   // Changing attempt explicitly retries session acquisition after a failure.
+   useEffect(() => {
+      const controller = new AbortController()
+      const fragment = window.location.hash.slice(1)
+      setShareToken(/^[A-Za-z0-9_-]{43}$/.test(fragment) ? fragment : '')
+      fetch(`/api/documents/${encodeURIComponent(documentId)}/sync-session`, {
+         cache: 'no-store',
+         signal: controller.signal,
+      })
+         .then((response) => {
+            if (!response.ok) throw new Error()
+            return response.json()
+         })
+         .then((session) => setIdentity(session.user))
+         .catch(() => {
+            if (!controller.signal.aborted) setIsFailed(true)
+         })
+      return () => controller.abort()
+   }, [documentId, attempt])
+   if (!process.env.NEXT_PUBLIC_SYNC_URL)
+      return (
+         <WorkspaceUnavailable {...workspace}>
+            <p role='alert'>畫布同步服務尚未設定。</p>
+         </WorkspaceUnavailable>
+      )
+   if (isFailed)
+      return (
+         <WorkspaceUnavailable {...workspace}>
+            <p role='status'>同步連線失敗，請重試。</p>
+            <button
+               type='button'
+               onClick={() => {
+                  setIsFailed(false)
+                  setAttempt((value) => value + 1)
+               }}
+            >
+               重新連線
+            </button>
+         </WorkspaceUnavailable>
+      )
+   if (!identity)
+      return (
+         <WorkspaceUnavailable {...workspace}>
+            <p role='status'>正在連接同步服務…</p>
+         </WorkspaceUnavailable>
+      )
+   return (
+      <ConnectedCanvas
+         key={attempt}
+         workspace={workspace}
+         identity={identity}
+         documentId={documentId}
+         shareToken={shareToken}
+         viewerTitle={workspace.title}
+         onRetry={() => setAttempt((value) => value + 1)}
+      />
+   )
+}
+type SharedSyncCanvasProps = {
    documentId: string
    shareToken: string
    title: string
-}) {
+}
+
+export const SharedSyncCanvas = ({ documentId, shareToken, title }: SharedSyncCanvasProps) => {
    const [attempt, setAttempt] = useState(0)
    const [identity] = useState<Identity>(() => ({ id: crypto.randomUUID(), name: '分享觀看者' }))
    return (
@@ -1240,3 +1255,5 @@ export function SharedSyncCanvas({
       />
    )
 }
+
+export default SyncCanvas

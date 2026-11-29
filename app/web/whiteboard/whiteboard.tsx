@@ -6,7 +6,7 @@ import { architectureShapeUtils } from './architecture-shape'
 import { seedCanvas } from './seed'
 import { WorkspaceUi } from './workspace-ui'
 
-export default function Whiteboard() {
+const Whiteboard = () => {
    return (
       <main className='whiteboard-app' aria-label='Archly 架構白板'>
          <Tldraw
@@ -20,3 +20,5 @@ export default function Whiteboard() {
       </main>
    )
 }
+
+export default Whiteboard

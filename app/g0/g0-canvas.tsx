@@ -5,7 +5,7 @@ import 'tldraw/tldraw.css'
 import { architectureShapeUtils } from '../web/whiteboard/architecture-shape'
 import G0SyncCanvas from './g0-sync-canvas'
 
-function Controls() {
+const Controls = () => {
    const editor = useEditor()
    const count = useValue('G0 object count', () => editor.getCurrentPageShapes().length, [editor])
    return (
@@ -37,8 +37,7 @@ function Controls() {
       </section>
    )
 }
-
-export default function G0Canvas() {
+const G0Canvas = () => {
    const room = new URLSearchParams(window.location.search).get('room')
    if (room) return <G0SyncCanvas room={room} token={window.location.hash.slice(1)} />
    return (
@@ -49,3 +48,5 @@ export default function G0Canvas() {
       </main>
    )
 }
+
+export default G0Canvas

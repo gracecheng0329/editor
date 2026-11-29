@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from './supabase/server'
-
 export const fail = (error: string, status: number) => NextResponse.json({ error }, { status })
-export async function identity() {
+export const identity = async () => {
    const client = await createClient()
    const { data, error } = await client.auth.getUser()
    if (
@@ -14,7 +13,7 @@ export async function identity() {
       throw error
    return { client, user: data.user }
 }
-export function titleFrom(value: unknown) {
+export const titleFrom = (value: unknown) => {
    if (
       !value ||
       typeof value !== 'object' ||

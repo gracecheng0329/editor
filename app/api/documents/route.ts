@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server'
 import { fail, identity, titleFrom } from '@/lib/documents'
 import { validOrigin } from '@/lib/http'
-
-export async function POST(request: Request) {
+export const POST = async (request: Request) => {
    if (!validOrigin(request)) return fail('FORBIDDEN', 403)
    try {
       const { client, user } = await identity()
@@ -20,8 +19,7 @@ export async function POST(request: Request) {
       return fail('SERVICE_UNAVAILABLE', 503)
    }
 }
-
-export async function GET() {
+export const GET = async () => {
    try {
       const { client, user } = await identity()
       if (!user) return fail('UNAUTHENTICATED', 401)

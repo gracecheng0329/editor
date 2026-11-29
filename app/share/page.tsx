@@ -1,5 +1,7 @@
 import { ShareReader } from './reader'
 
-export default function SharePage() {
+const SharePage = () => {
    return <ShareReader />
 }
+
+export default SharePage

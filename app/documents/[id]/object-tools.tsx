@@ -2,15 +2,15 @@
 
 import { useState } from 'react'
 import {
+   createShapeId,
    DefaultColorStyle,
    DefaultSizeStyle,
-   createShapeId,
    getArrowInfo,
    renderPlaintextFromRichText,
+   type TLArrowShape,
    type TLDefaultColorStyle,
    type TLDefaultSizeStyle,
    type TLDrawShape,
-   type TLArrowShape,
    type TLShapeId,
    toRichText,
    useEditor,
@@ -18,7 +18,10 @@ import {
 } from 'tldraw'
 import type { ArchitectureNode } from '@/app/web/whiteboard/architecture-shape'
 
-const strokeColors: { value: TLDefaultColorStyle; label: string }[] = [
+const strokeColors: {
+   value: TLDefaultColorStyle
+   label: string
+}[] = [
    { value: 'black', label: '黑色' },
    { value: 'grey', label: '灰色' },
    { value: 'blue', label: '藍色' },
@@ -36,7 +39,10 @@ const strokeColors: { value: TLDefaultColorStyle; label: string }[] = [
 const strokeColorLabels = Object.fromEntries(
    strokeColors.map(({ value, label }) => [value, label]),
 ) as Record<TLDefaultColorStyle, string>
-const strokeSizes: { value: TLDefaultSizeStyle; label: string }[] = [
+const strokeSizes: {
+   value: TLDefaultSizeStyle
+   label: string
+}[] = [
    { value: 's', label: '細' },
    { value: 'm', label: '中' },
    { value: 'l', label: '粗' },
@@ -45,9 +51,8 @@ const strokeSizes: { value: TLDefaultSizeStyle; label: string }[] = [
 const strokeSizeLabels = Object.fromEntries(
    strokeSizes.map(({ value, label }) => [value, label]),
 ) as Record<TLDefaultSizeStyle, string>
-
 /** Editing uses native records and bindings, shared with the authoritative room schema. */
-export function ObjectTools() {
+export const ObjectTools = () => {
    const editor = useEditor()
    const shapes = useValue('canvas objects', () => editor.getCurrentPageShapes(), [editor])
    const selected = useValue('selected object', () => editor.getOnlySelectedShape(), [editor])
@@ -63,6 +68,21 @@ export function ObjectTools() {
       [editor],
    )
    const strokes = shapes.filter((shape): shape is TLDrawShape => shape.type === 'draw')
+   const worldPoint = (arrow: TLArrowShape, terminal: 'start' | 'end') => {
+      const info = getArrowInfo(editor, arrow)
+      const point = editor
+         .getShapePageTransform(arrow)
+         .applyToPoint(info?.[terminal].point ?? arrow.props[terminal])
+      return `(${Math.round(point.x)}, ${Math.round(point.y)})`
+   }
+   const endpoint = (arrow: TLArrowShape, terminal: 'start' | 'end') => {
+      const binding = editor
+         .getBindingsFromShape(arrow, 'arrow')
+         .find((item) => item.props.terminal === terminal)
+      const node = binding && editor.getShape<ArchitectureNode>(binding.toId)
+      if (node) return node.props.title
+      return `世界座標 ${worldPoint(arrow, terminal)}`
+   }
    const connections = useValue(
       'connection descriptions',
       () =>
@@ -88,7 +108,7 @@ export function ObjectTools() {
    const [end, setEnd] = useState({ x: 420, y: 100 })
    const [error, setError] = useState('')
    const bounds = selected && editor.getShapeGeometry(selected).bounds
-   function connect() {
+   const handleConnect = () => {
       // Re-read live shapes: another collaborator may have deleted a selected endpoint.
       const from = startId ? editor.getShape(startId as TLShapeId) : undefined
       const to = endId ? editor.getShape(endId as TLShapeId) : undefined
@@ -135,21 +155,6 @@ export function ObjectTools() {
          }
          editor.select(id)
       })
-   }
-   function endpoint(arrow: TLArrowShape, terminal: 'start' | 'end') {
-      const binding = editor
-         .getBindingsFromShape(arrow, 'arrow')
-         .find((item) => item.props.terminal === terminal)
-      const node = binding && editor.getShape<ArchitectureNode>(binding.toId)
-      if (node) return node.props.title
-      return `世界座標 ${worldPoint(arrow, terminal)}`
-   }
-   function worldPoint(arrow: TLArrowShape, terminal: 'start' | 'end') {
-      const info = getArrowInfo(editor, arrow)
-      const point = editor
-         .getShapePageTransform(arrow)
-         .applyToPoint(info?.[terminal].point ?? arrow.props[terminal])
-      return `(${Math.round(point.x)}, ${Math.round(point.y)})`
    }
    return (
       <>
@@ -289,7 +294,7 @@ export function ObjectTools() {
                   onChange={(event) => setLabel(event.target.value)}
                />
             </label>
-            <button type='button' onClick={connect}>
+            <button type='button' onClick={handleConnect}>
                新增連線
             </button>
             {error && <p role='alert'>{error}</p>}

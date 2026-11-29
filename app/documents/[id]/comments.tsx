@@ -4,55 +4,54 @@ import { ArrowUpRight, Link2, MessageCircle, Send, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { type TLShape, type TLShapeId, useEditor, useValue } from 'tldraw'
-
-import type { CommentAnchor, CommentThread, Point } from './comment-types'
 import { useCommentStream } from './comment-stream'
+import type { CommentAnchor, CommentThread, Point } from './comment-types'
 
-function anchorWorldPoint(
+const anchorWorldPoint = (
    anchor: CommentAnchor,
    editor: ReturnType<typeof useEditor>,
    shape: TLShape | undefined,
    lastKnown?: Point,
-) {
+) => {
    if (anchor.type === 'world') return { x: anchor.x, y: anchor.y }
    return shape
       ? editor.getShapePageTransform(shape).applyToPoint(anchor.offset)
-      : lastKnown ?? anchor.world
+      : (lastKnown ?? anchor.world)
 }
-
-function pageOffset(editor: ReturnType<typeof useEditor>, shape: TLShape, point: Point) {
+const pageOffset = (editor: ReturnType<typeof useEditor>, shape: TLShape, point: Point) => {
    return editor.getShapePageTransform(shape).clone().invert().applyToPoint(point)
 }
-
-export function DocumentComments({
-   documentId,
-   shareToken,
-}: {
+type DocumentCommentsProps = {
    documentId: string
    shareToken: string
-}) {
+}
+
+export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsProps) => {
    const editor = useEditor()
    const shapes = useValue('comment anchor objects', () => editor.getCurrentPageShapes(), [editor])
    const shapesById = useMemo(() => new Map(shapes.map((shape) => [shape.id, shape])), [shapes])
    const camera = useValue('comment anchor camera', () => editor.getCamera(), [editor])
-   const selection = useValue('comment anchor selection', () => editor.getSelectedShapes(), [editor])
-   const [open, setOpen] = useState(false)
+   const selection = useValue('comment anchor selection', () => editor.getSelectedShapes(), [
+      editor,
+   ])
+   const [isOpen, setIsOpen] = useState(false)
    const [overlayRoot, setOverlayRoot] = useState<HTMLElement | null>(null)
-   const { data, error, setError, realtime, reload, reconnect } = useCommentStream(documentId, shareToken)
+   const { data, error, setError, realtime, reload, reconnect } = useCommentStream(
+      documentId,
+      shareToken,
+   )
    const [draft, setDraft] = useState('')
    const [mentions, setMentions] = useState<string[]>([])
    const [activeThread, setActiveThread] = useState<string | null>(null)
    const [anchorMode, setAnchorMode] = useState<'world' | 'object'>('world')
-   const [busy, setBusy] = useState(false)
+   const [isBusy, setIsBusy] = useState(false)
    const latestWorldPoints = useRef(new Map<string, Point>())
    const sentAnchorPoints = useRef(new Map<string, string>())
    const selectedShape = selection.length === 1 ? selection[0] : null
    const threads = data?.threads ?? []
-
    useEffect(() => {
       setOverlayRoot(document.querySelector<HTMLElement>('.workspace-ui'))
    }, [])
-
    const anchorPositions = useMemo(() => {
       // Camera changes move only the screen marker. Saved world coordinates stay fixed.
       void camera // Invalidate this memo when tldraw's mutable camera changes.
@@ -81,17 +80,19 @@ export function DocumentComments({
          }
       })
    }, [camera, editor, threads, shapesById])
-
    useEffect(() => {
       if (!data?.canWrite) return
-      const updates: { threadId: string; exists: boolean; worldX: number; worldY: number }[] = []
+      const updates: {
+         threadId: string
+         exists: boolean
+         worldX: number
+         worldY: number
+      }[] = []
       for (const thread of threads) {
          if (thread.anchor.type !== 'object') continue
          const shape = shapesById.get(thread.anchor.objectId as TLShapeId)
          if (shape) {
-            const point = editor
-               .getShapePageTransform(shape)
-               .applyToPoint(thread.anchor.offset)
+            const point = editor.getShapePageTransform(shape).applyToPoint(thread.anchor.offset)
             latestWorldPoints.current.set(thread.id, point)
             const fingerprint = `1:${point.x.toFixed(2)}:${point.y.toFixed(2)}`
             if (sentAnchorPoints.current.get(thread.id) !== fingerprint)
@@ -100,33 +101,40 @@ export function DocumentComments({
             const point = latestWorldPoints.current.get(thread.id) ?? thread.anchor.world
             const fingerprint = `0:${point.x.toFixed(2)}:${point.y.toFixed(2)}`
             if (sentAnchorPoints.current.get(thread.id) !== fingerprint)
-               updates.push({ threadId: thread.id, exists: false, worldX: point.x, worldY: point.y })
+               updates.push({
+                  threadId: thread.id,
+                  exists: false,
+                  worldX: point.x,
+                  worldY: point.y,
+               })
          }
       }
       if (!updates.length) return
-
       const timer = window.setTimeout(() => {
          void fetch(`/api/documents/${encodeURIComponent(documentId)}/comments`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ updates, shareToken: shareToken || null }),
-         }).then((response) => {
-            if (!response.ok) return
-            for (const update of updates)
-               sentAnchorPoints.current.set(
-                  update.threadId,
-                  `${update.exists ? 1 : 0}:${update.worldX.toFixed(2)}:${update.worldY.toFixed(2)}`,
-               )
-         }).catch(() => undefined)
+         })
+            .then((response) => {
+               if (!response.ok) return
+               for (const update of updates)
+                  sentAnchorPoints.current.set(
+                     update.threadId,
+                     `${update.exists ? 1 : 0}:${update.worldX.toFixed(2)}:${update.worldY.toFixed(2)}`,
+                  )
+            })
+            .catch(() => undefined)
       }, 180)
       return () => window.clearTimeout(timer)
    }, [data?.canWrite, documentId, editor, shapesById, shareToken, threads])
-
-   function newAnchor() {
+   const newAnchor = () => {
       if (anchorMode === 'object') {
          if (!selectedShape) return null
          const bounds = editor.getShapePageBounds(selectedShape)
-         const world = bounds?.center ?? editor.getShapePageTransform(selectedShape).applyToPoint({ x: 0, y: 0 })
+         const world =
+            bounds?.center ??
+            editor.getShapePageTransform(selectedShape).applyToPoint({ x: 0, y: 0 })
          return {
             type: 'object',
             objectId: selectedShape.id,
@@ -137,15 +145,15 @@ export function DocumentComments({
       const point = editor.getViewportPageBounds().center
       return { type: 'world', x: point.x, y: point.y }
    }
-
-   async function submit(event: React.FormEvent) {
+   const submit = async (event: React.FormEvent) => {
       event.preventDefault()
       const body = draft.trim()
-      if (!body || busy || !data?.canWrite) return
-      setBusy(true)
+      if (!body || isBusy || !data?.canWrite) return
+      setIsBusy(true)
       setError('')
       try {
-         const isReply = activeThread !== null && threads.some((thread) => thread.id === activeThread)
+         const isReply =
+            activeThread !== null && threads.some((thread) => thread.id === activeThread)
          const anchor = isReply ? null : newAnchor()
          if (!isReply && !anchor) {
             setError('請先選取要錨定的物件，或改用畫布世界座標。')
@@ -172,7 +180,9 @@ export function DocumentComments({
             )
             return
          }
-         const result = (await response.json()) as { id: string }
+         const result = (await response.json()) as {
+            id: string
+         }
          setDraft('')
          setMentions([])
          setActiveThread(result.id)
@@ -180,19 +190,24 @@ export function DocumentComments({
       } catch {
          setError('留言沒有送出，請確認連線後重試。')
       } finally {
-         setBusy(false)
+         setIsBusy(false)
       }
    }
-
-   async function changeStatus(thread: CommentThread) {
-      if (busy) return
-      setBusy(true)
+   const changeStatus = async (thread: CommentThread) => {
+      if (isBusy) return
+      setIsBusy(true)
       try {
-         const response = await fetch(`/api/documents/${encodeURIComponent(documentId)}/comments/threads/${encodeURIComponent(thread.id)}`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status: thread.status === 'open' ? 'resolved' : 'open', shareToken: shareToken || null }),
-         })
+         const response = await fetch(
+            `/api/documents/${encodeURIComponent(documentId)}/comments/threads/${encodeURIComponent(thread.id)}`,
+            {
+               method: 'PATCH',
+               headers: { 'Content-Type': 'application/json' },
+               body: JSON.stringify({
+                  status: thread.status === 'open' ? 'resolved' : 'open',
+                  shareToken: shareToken || null,
+               }),
+            },
+         )
          if (!response.ok) {
             setError('無法變更討論狀態，請確認權限後重試。')
             return
@@ -201,12 +216,11 @@ export function DocumentComments({
       } catch {
          setError('無法變更討論狀態，請確認連線後重試。')
       } finally {
-         setBusy(false)
+         setIsBusy(false)
       }
    }
-
-   function openThread(thread: CommentThread) {
-      setOpen(true)
+   const openThread = (thread: CommentThread) => {
+      setIsOpen(true)
       setActiveThread(thread.id)
       if (thread.anchor.type === 'object') {
          const shape = shapesById.get(thread.anchor.objectId as TLShapeId)
@@ -216,15 +230,14 @@ export function DocumentComments({
          }
       }
    }
-
    return (
       <>
          <button
             type='button'
-            className={`icon-button ${open ? 'is-active' : ''}`}
+            className={`icon-button ${isOpen ? 'is-active' : ''}`}
             aria-label='留言討論'
-            aria-pressed={open}
-            onClick={() => setOpen((value) => !value)}
+            aria-pressed={isOpen}
+            onClick={() => setIsOpen((value) => !value)}
          >
             <MessageCircle size={19} strokeWidth={1.75} />
          </button>
@@ -233,45 +246,60 @@ export function DocumentComments({
                <>
                   {anchorPositions.some((item) => item.visible) && (
                      <section className='canvas-comment-pins' aria-label='畫布留言錨點'>
-                        {anchorPositions.filter((item) => item.visible).map(({ thread, index, left, top }) => (
-                           <button
-                              type='button'
-                              key={thread.id}
-                              className={`comment-pin ${activeThread === thread.id ? 'selected' : ''}`}
-                              style={{ left, top }}
-                              aria-label={`開啟討論串 ${index + 1}`}
-                              onClick={() => openThread(thread)}
-                           >
-                              {index + 1}
-                           </button>
-                        ))}
+                        {anchorPositions
+                           .filter((item) => item.visible)
+                           .map(({ thread, index, left, top }) => (
+                              <button
+                                 type='button'
+                                 key={thread.id}
+                                 className={`comment-pin ${activeThread === thread.id ? 'selected' : ''}`}
+                                 style={{ left, top }}
+                                 aria-label={`開啟討論串 ${index + 1}`}
+                                 onClick={() => openThread(thread)}
+                              >
+                                 {index + 1}
+                              </button>
+                           ))}
                      </section>
                   )}
-                  {open && (
+                  {isOpen && (
                      <aside className='side-panel floating-surface' aria-label='留言面板'>
                         <header className='panel-header'>
                            <h2>
                               <MessageCircle size={18} />
                               留言討論 <span className='count-badge'>{threads.length}</span>
                            </h2>
-                           <button type='button' className='icon-button' aria-label='關閉留言面板' onClick={() => setOpen(false)}>
+                           <button
+                              type='button'
+                              className='icon-button'
+                              aria-label='關閉留言面板'
+                              onClick={() => setIsOpen(false)}
+                           >
                               <X size={18} />
                            </button>
                         </header>
                         <div className='comment-realtime-status' role='status'>
                            <span>{realtime}</span>
-                           <button type='button' onClick={reconnect}>重新連線留言</button>
+                           <button type='button' onClick={reconnect}>
+                              重新連線留言
+                           </button>
                            {error && <span role='alert'>{error}</span>}
                         </div>
                         <div className='thread-list'>
                            {threads.map((thread) => {
-                              const missing = thread.anchor.type === 'object' && !shapesById.has(thread.anchor.objectId as TLShapeId)
+                              const missing =
+                                 thread.anchor.type === 'object' &&
+                                 !shapesById.has(thread.anchor.objectId as TLShapeId)
                               return (
                                  <article
                                     key={thread.id}
                                     className={`thread-card ${activeThread === thread.id ? 'selected' : ''}`}
                                  >
-                                    <button type='button' className='thread-anchor' onClick={() => openThread(thread)}>
+                                    <button
+                                       type='button'
+                                       className='thread-anchor'
+                                       onClick={() => openThread(thread)}
+                                    >
                                        <Link2 size={12} />
                                        {thread.anchor.type === 'object'
                                           ? missing
@@ -281,25 +309,54 @@ export function DocumentComments({
                                        <ArrowUpRight size={12} />
                                     </button>
                                     <div className='message-meta'>
-                                       <span>{thread.status === 'resolved' ? '已解決' : '討論中'}</span>
-                                       {thread.resolvedAt && <time dateTime={thread.resolvedAt}>{new Date(thread.resolvedAt).toLocaleString('zh-TW')}</time>}
-                                       {thread.canResolve && <button type='button' disabled={busy} onClick={() => void changeStatus(thread)}>{thread.status === 'resolved' ? '重新開啟討論' : '解決討論'}</button>}
+                                       <span>
+                                          {thread.status === 'resolved' ? '已解決' : '討論中'}
+                                       </span>
+                                       {thread.resolvedAt && (
+                                          <time dateTime={thread.resolvedAt}>
+                                             {new Date(thread.resolvedAt).toLocaleString('zh-TW')}
+                                          </time>
+                                       )}
+                                       {thread.canResolve && (
+                                          <button
+                                             type='button'
+                                             disabled={isBusy}
+                                             onClick={() => void changeStatus(thread)}
+                                          >
+                                             {thread.status === 'resolved'
+                                                ? '重新開啟討論'
+                                                : '解決討論'}
+                                          </button>
+                                       )}
                                     </div>
                                     {thread.messages.map((message) => (
                                        <div className='comment-message' key={message.id}>
-                                          <span className='message-avatar'>{message.author.slice(0, 1)}</span>
+                                          <span className='message-avatar'>
+                                             {message.author.slice(0, 1)}
+                                          </span>
                                           <div>
                                              <div className='message-meta'>
                                                 <strong>{message.author}</strong>
                                                 <time dateTime={message.createdAt}>
-                                                   {new Date(message.createdAt).toLocaleTimeString('zh-TW', {
-                                                      hour: '2-digit',
-                                                      minute: '2-digit',
-                                                   })}
+                                                   {new Date(message.createdAt).toLocaleTimeString(
+                                                      'zh-TW',
+                                                      {
+                                                         hour: '2-digit',
+                                                         minute: '2-digit',
+                                                      },
+                                                   )}
                                                 </time>
                                              </div>
                                              <p>{message.body}</p>
-                                             {message.mentions.map((person) => <span className='count-badge' key={person.id} title={person.id}>@{person.name}</span>)}
+                                             {message.mentions.map((person) => (
+                                                <span
+                                                   className='count-badge'
+                                                   key={person.id}
+                                                   title={person.id}
+                                                >
+                                                   @{person.name}
+                                                </span>
+                                             ))}
                                           </div>
                                        </div>
                                     ))}
@@ -324,7 +381,10 @@ export function DocumentComments({
                            )}
                         </div>
                         {data?.canWrite ? (
-                           <form className='comment-composer' onSubmit={(event) => void submit(event)}>
+                           <form
+                              className='comment-composer'
+                              onSubmit={(event) => void submit(event)}
+                           >
                               <div className='composer-heading'>
                                  <span>
                                     {activeThread
@@ -345,25 +405,63 @@ export function DocumentComments({
                                     <select
                                        aria-label='討論位置'
                                        value={anchorMode}
-                                       onChange={(event) => setAnchorMode(event.target.value as 'world' | 'object')}
+                                       onChange={(event) =>
+                                          setAnchorMode(event.target.value as 'world' | 'object')
+                                       }
                                     >
                                        <option value='world'>目前畫面中心（世界座標）</option>
-                                       <option value='object' disabled={!selectedShape}>目前選取物件</option>
+                                       <option value='object' disabled={!selectedShape}>
+                                          目前選取物件
+                                       </option>
                                     </select>
                                  </label>
                               )}
                               <label className='comment-anchor-mode'>
                                  @提及參與者
-                                 <select aria-label='提及參與者' value='' onChange={(event) => {
-                                    const person = data.participants.find((person) => person.id === event.target.value)
-                                    if (!person || mentions.includes(person.id) || mentions.length >= 20) return
-                                    setMentions((current) => [...current, person.id])
-                                 }}>
+                                 <select
+                                    aria-label='提及參與者'
+                                    value=''
+                                    onChange={(event) => {
+                                       const person = data.participants.find(
+                                          (person) => person.id === event.target.value,
+                                       )
+                                       if (
+                                          !person ||
+                                          mentions.includes(person.id) ||
+                                          mentions.length >= 20
+                                       )
+                                          return
+                                       setMentions((current) => [...current, person.id])
+                                    }}
+                                 >
                                     <option value=''>選取參與者</option>
-                                    {data.participants.filter((person) => !mentions.includes(person.id)).map((person) => <option key={person.id} value={person.id}>{person.name} ({person.id.slice(0, 8)})</option>)}
+                                    {data.participants
+                                       .filter((person) => !mentions.includes(person.id))
+                                       .map((person) => (
+                                          <option key={person.id} value={person.id}>
+                                             {person.name} ({person.id.slice(0, 8)})
+                                          </option>
+                                       ))}
                                  </select>
                               </label>
-                              <div>{mentions.map((id) => <button type='button' key={id} onClick={() => setMentions((current) => current.filter((value) => value !== id))}>@{data.participants.find((person) => person.id === id)?.name ?? id} ×</button>)}</div>
+                              <div>
+                                 {mentions.map((id) => (
+                                    <button
+                                       type='button'
+                                       key={id}
+                                       onClick={() =>
+                                          setMentions((current) =>
+                                             current.filter((value) => value !== id),
+                                          )
+                                       }
+                                    >
+                                       @
+                                       {data.participants.find((person) => person.id === id)
+                                          ?.name ?? id}{' '}
+                                       ×
+                                    </button>
+                                 ))}
+                              </div>
                               <textarea
                                  aria-label='留言內容'
                                  placeholder='分享你的想法…'
@@ -373,9 +471,14 @@ export function DocumentComments({
                               />
                               <div className='composer-footer'>
                                  <span>送出後會保存至文件討論</span>
-                                 <button className='primary-button' type='submit' disabled={!draft.trim() || busy} aria-label='送出留言'>
+                                 <button
+                                    className='primary-button'
+                                    type='submit'
+                                    disabled={!draft.trim() || isBusy}
+                                    aria-label='送出留言'
+                                 >
                                     <Send size={14} />
-                                    {busy ? '送出中' : '送出'}
+                                    {isBusy ? '送出中' : '送出'}
                                  </button>
                               </div>
                            </form>

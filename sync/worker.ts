@@ -3,7 +3,7 @@ import { DurableObjectSqliteSyncWrapper, SQLiteSyncStorage, TLSocketRoom } from 
 import type { TLRecord } from '@tldraw/tlschema'
 import { canvasSchema } from '../packages/canvas/schema'
 
-interface Env {
+type Env = {
    ROOMS: DurableObjectNamespace<CanvasRoom>
    SUPABASE_URL: string
    SUPABASE_ANON_KEY: string
@@ -15,7 +15,7 @@ interface Env {
    TEST_CONTROL_SECRET?: string
    SESSION_LEASE_MS?: string
 }
-interface Access {
+type Access = {
    userId: string
    role: 'owner' | 'editor' | 'viewer'
    expiresAt: number
@@ -30,19 +30,17 @@ const automaticRetryDelaysMs = [10000, 30000, 60000, 120000, 300000]
 const versionRetentionMs = 30 * 24 * 60 * 60 * 1000
 const preRestoreProtectionMs = 7 * 24 * 60 * 60 * 1000
 const cleanupIntervalMs = 24 * 60 * 60 * 1000
-
-function sessionLeaseMs(env: Env) {
+const sessionLeaseMs = (env: Env) => {
    const configured = Number(env.SESSION_LEASE_MS)
    return Number.isFinite(configured) && configured > 0
       ? Math.min(configured, maxSessionLeaseMs)
       : maxSessionLeaseMs
 }
-
-async function authorizeShare(
+const authorizeShare = async (
    request: Request,
    env: Env,
    documentId: string,
-): Promise<Access | Response> {
+): Promise<Access | Response> => {
    const token = request.headers.get('X-Share-Token')
    if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token))
       return new Response('Not found', { status: 404 })
@@ -56,7 +54,10 @@ async function authorizeShare(
       body: JSON.stringify({ share_token: token }),
    })
    if (!response.ok) return new Response('Authorization unavailable', { status: 503 })
-   const room: { id?: string; room_id?: string } | null = await response.json()
+   const room: {
+      id?: string
+      room_id?: string
+   } | null = await response.json()
    if (
       !room ||
       room.id !== documentId ||
@@ -73,12 +74,11 @@ async function authorizeShare(
       generation: 0,
    }
 }
-
-async function authorize(
+const authorize = async (
    request: Request,
    env: Env,
    documentId: string,
-): Promise<Access | Response> {
+): Promise<Access | Response> => {
    if (request.headers.has('X-Share-Token')) return authorizeShare(request, env, documentId)
    const token = request.headers.get('Authorization')?.replace(/^Bearer /, '')
    if (!token || token.length > 8192) return new Response('Unauthorized', { status: 401 })
@@ -87,13 +87,18 @@ async function authorize(
    // and document membership, including logged-out access tokens.
    const auth = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, { headers })
    if (!auth.ok) return new Response('Unauthorized', { status: auth.status >= 500 ? 503 : 401 })
-   const user: { id: string } = await auth.json()
+   const user: {
+      id: string
+   } = await auth.json()
    const result = await fetch(
       `${env.SUPABASE_URL}/rest/v1/documents?id=eq.${documentId}&select=id,room_id,owner_id`,
       { headers },
    )
    if (!result.ok) return new Response('Authorization unavailable', { status: 503 })
-   const documents: { room_id: string; owner_id: string }[] = await result.json()
+   const documents: {
+      room_id: string
+      owner_id: string
+   }[] = await result.json()
    if (documents.length !== 1) return new Response('Not found', { status: 404 })
    const expiry = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp
    if (!Number.isFinite(expiry) || expiry * 1000 <= Date.now())
@@ -107,24 +112,23 @@ async function authorize(
       generation: 0,
    }
 }
-
-function encode(bytes: Uint8Array) {
+const encode = (bytes: Uint8Array) => {
    return btoa(String.fromCharCode(...bytes))
       .replaceAll('+', '-')
       .replaceAll('/', '_')
       .replaceAll('=', '')
 }
-function allowedOrigins(env: Env) {
+const allowedOrigins = (env: Env) => {
    return env.APP_ORIGIN.split(',')
       .map((origin) => origin.trim())
       .filter(Boolean)
 }
-function decode(value: string) {
+const decode = (value: string) => {
    return Uint8Array.from(atob(value.replaceAll('-', '+').replaceAll('_', '/')), (char) =>
       char.charCodeAt(0),
    )
 }
-async function signingKey(env: Env) {
+const signingKey = async (env: Env) => {
    return crypto.subtle.importKey(
       'raw',
       new TextEncoder().encode(env.ROOM_SIGNING_SECRET),
@@ -133,7 +137,7 @@ async function signingKey(env: Env) {
       ['sign', 'verify'],
    )
 }
-async function signVersion(payloadText: string, env: Env) {
+const signVersion = async (payloadText: string, env: Env) => {
    const key = await crypto.subtle.importKey(
       'raw',
       new TextEncoder().encode(env.VERSION_SIGNING_SECRET),
@@ -144,7 +148,7 @@ async function signVersion(payloadText: string, env: Env) {
    const signature = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payloadText))
    return [...new Uint8Array(signature)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
 }
-function canonicalJson(value: unknown): string {
+const canonicalJson = (value: unknown): string => {
    if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`
    if (value && typeof value === 'object') {
       const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) =>
@@ -154,13 +158,15 @@ function canonicalJson(value: unknown): string {
    }
    return JSON.stringify(value)
 }
-function supportedCanvasSchema(schema: unknown) {
+const supportedCanvasSchema = (schema: unknown) => {
    if (!schema || typeof schema !== 'object' || !('sequences' in schema)) return null
    const expected = canvasSchema.serialize()
-   const value = schema as { schemaVersion?: unknown; sequences?: Record<string, unknown> }
+   const value = schema as {
+      schemaVersion?: unknown
+      sequences?: Record<string, unknown>
+   }
    if (!value.sequences || typeof value.sequences !== 'object') return null
    if (canonicalJson(schema) === canonicalJson(expected)) return expected
-
    const architectureNodeSequence = 'com.tldraw.shape.architecture-node'
    if (
       value.schemaVersion === expected.schemaVersion &&
@@ -174,13 +180,13 @@ function supportedCanvasSchema(schema: unknown) {
       return expected
    return null
 }
-function supportedSnapshot(
+const supportedSnapshot = (
    snapshot: unknown,
    sdkVersion: unknown,
 ): snapshot is {
    store: Record<string, TLRecord>
    schema: unknown
-} {
+} => {
    if (
       sdkVersion !== '5.5.2' ||
       !snapshot ||
@@ -206,7 +212,7 @@ function supportedSnapshot(
       return false
    }
 }
-async function persistSnapshotIndex(payload: Record<string, unknown>, env: Env) {
+const persistSnapshotIndex = async (payload: Record<string, unknown>, env: Env) => {
    const payloadText = JSON.stringify(payload)
    const response = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/store_document_snapshot`, {
       method: 'POST',
@@ -229,12 +235,12 @@ async function persistSnapshotIndex(payload: Record<string, unknown>, env: Env) 
    }
    return response.json()
 }
-async function recordGenerationIndex(
+const recordGenerationIndex = async (
    env: Env,
    documentId: string,
    operationId: string,
    generation: number,
-) {
+) => {
    const response = await fetch(
       `${env.SUPABASE_URL}/rest/v1/rpc/record_document_canvas_generation`,
       {
@@ -253,10 +259,7 @@ async function recordGenerationIndex(
    )
    if (!response.ok) throw new Error('GENERATION_INDEX_UNAVAILABLE')
 }
-async function deterministicVersionId(documentId: string, generation: number, revision: number) {
-   return deterministicId(`automatic:${documentId}:${generation}:${revision}`)
-}
-async function deterministicId(input: string) {
+const deterministicId = async (input: string) => {
    const digest = new Uint8Array(
       await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input)),
    ).slice(0, 16)
@@ -265,13 +268,16 @@ async function deterministicId(input: string) {
    const hex = [...digest].map((byte) => byte.toString(16).padStart(2, '0')).join('')
    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
-async function readVersionIndex(
+const deterministicVersionId = async (documentId: string, generation: number, revision: number) => {
+   return deterministicId(`automatic:${documentId}:${generation}:${revision}`)
+}
+const readVersionIndex = async (
    request: Request,
    access: Access,
    env: Env,
    versionId: string | null,
    cors: HeadersInit,
-) {
+) => {
    const token = request.headers.get('Authorization')?.replace(/^Bearer /, '')
    const shareToken = request.headers.get('X-Share-Token')
    const response = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/read_document_versions`, {
@@ -305,7 +311,7 @@ async function readVersionIndex(
       )
    return Response.json(value, { headers: cors })
 }
-async function issueTicket(access: Access, env: Env) {
+const issueTicket = async (access: Access, env: Env) => {
    const payload = encode(new TextEncoder().encode(JSON.stringify(access)))
    const signature = await crypto.subtle.sign(
       'HMAC',
@@ -314,26 +320,33 @@ async function issueTicket(access: Access, env: Env) {
    )
    return `${payload}.${encode(new Uint8Array(signature))}`
 }
-async function currentSession(
+const currentSession = async (
    access: Access,
    env: Env,
-): Promise<{ generation: number } | Response> {
+): Promise<
+   | {
+        generation: number
+     }
+   | Response
+> => {
    const request = new Request(`http://canvas.internal/documents/${access.documentId}/session`, {
       method: 'POST',
       headers: { 'X-Canvas-Access': JSON.stringify(access) },
    })
    const response = await env.ROOMS.get(env.ROOMS.idFromName(access.roomId)).fetch(request)
    if (!response.ok) return response
-   const result = (await response.json()) as { generation?: unknown }
+   const result = (await response.json()) as {
+      generation?: unknown
+   }
    if (!Number.isSafeInteger(result.generation) || (result.generation as number) < 0)
       return new Response('Invalid room generation', { status: 503 })
    return { generation: result.generation as number }
 }
-async function verifyTicket(
+const verifyTicket = async (
    request: Request,
    env: Env,
    documentId: string,
-): Promise<Access | Response> {
+): Promise<Access | Response> => {
    try {
       const token = new URL(request.url).searchParams.get('ticket') ?? ''
       if (token.length > 2048) throw new Error('Invalid ticket')
@@ -366,9 +379,8 @@ async function verifyTicket(
       return new Response('Unauthorized', { status: 401 })
    }
 }
-
 const worker = {
-   async fetch(request: Request, env: Env) {
+   fetch: async (request: Request, env: Env) => {
       const url = new URL(request.url)
       if (url.pathname === '/health') return new Response('ready', { headers: noStore })
       const generationControl = /^\/__test\/documents\/([0-9a-f-]{36})\/generation$/.exec(
@@ -534,8 +546,11 @@ const worker = {
                )
                if (!status.ok)
                   return new Response(status.body, { status: status.status, headers: cors })
+               const index: unknown = await indexed.json()
+               if (!index || typeof index !== 'object' || Array.isArray(index))
+                  return new Response('Invalid version index', { status: 503, headers: cors })
                return Response.json(
-                  { ...(await indexed.json()), automaticSnapshot: await status.json() },
+                  { ...index, automaticSnapshot: await status.json() },
                   { headers: cors },
                )
             }
@@ -605,7 +620,9 @@ const worker = {
                }),
             })
             if (!stored.ok) {
-               const error = (await stored.json().catch(() => null)) as { message?: string } | null
+               const error = (await stored.json().catch(() => null)) as {
+                  message?: string
+               } | null
                if (error?.message === 'VERSION_OPERATION_CONFLICT')
                   return Response.json(
                      { error: 'OPERATION_CONFLICT' },
@@ -653,7 +670,10 @@ const worker = {
             const body = await request.text()
             if (body.length > 4096)
                return Response.json({ error: 'VALIDATION_FAILED' }, { status: 422, headers: cors })
-            let command: { operationId?: unknown; versionId?: unknown }
+            let command: {
+               operationId?: unknown
+               versionId?: unknown
+            }
             try {
                command = JSON.parse(body)
             } catch {
@@ -745,16 +765,16 @@ const worker = {
       }
    },
 }
-
-export default worker
-
 export class CanvasRoom extends DurableObject<Env> {
    private readonly instanceId = crypto.randomUUID()
    private room: TLSocketRoom<TLRecord>
    private sqlite: SQLiteSyncStorage<TLRecord>
    private suppressAutoSnapshot = false
    private autoSnapshotRunning = false
-   private restoreFlight: { operationId: string; promise: Promise<unknown> } | null = null
+   private restoreFlight: {
+      operationId: string
+      promise: Promise<unknown>
+   } | null = null
    constructor(ctx: DurableObjectState, env: Env) {
       super(ctx, env)
       this.sqlite = new SQLiteSyncStorage({ sql: new DurableObjectSqliteSyncWrapper(ctx.storage) })
@@ -817,12 +837,16 @@ export class CanvasRoom extends DurableObject<Env> {
    }
    private get generation() {
       return this.ctx.storage.sql
-         .exec<{ generation: number }>('SELECT generation FROM canvas_state WHERE id = 1')
+         .exec<{
+            generation: number
+         }>('SELECT generation FROM canvas_state WHERE id = 1')
          .one().generation
    }
    private get documentId() {
       return this.ctx.storage.sql
-         .exec<{ document_id: string }>('SELECT document_id FROM canvas_room_meta WHERE id = 1')
+         .exec<{
+            document_id: string
+         }>('SELECT document_id FROM canvas_room_meta WHERE id = 1')
          .toArray()[0]?.document_id
    }
    private async onDocumentChange(documentClock: number) {
@@ -847,9 +871,10 @@ export class CanvasRoom extends DurableObject<Env> {
          )
       }
       const current = this.ctx.storage.sql
-         .exec<{ covered_revision: number; auto_due_at: number | null }>(
-            'SELECT covered_revision, auto_due_at FROM canvas_snapshot_schedule WHERE id = 1',
-         )
+         .exec<{
+            covered_revision: number
+            auto_due_at: number | null
+         }>('SELECT covered_revision, auto_due_at FROM canvas_snapshot_schedule WHERE id = 1')
          .one()
       if (documentClock > current.covered_revision && current.auto_due_at === null) {
          this.ctx.storage.sql.exec(
@@ -891,13 +916,11 @@ export class CanvasRoom extends DurableObject<Env> {
             retry_at: number | null
             cleanup_at: number
             restore_retry_at: number | null
-         }>(
-            `SELECT auto_due_at, retry_at, cleanup_at,
+         }>(`SELECT auto_due_at, retry_at, cleanup_at,
              (SELECT MIN(retry_at) FROM canvas_restore_operations
               WHERE status IN ('preparing', 'prepared', 'index-pending')
                 AND retry_at IS NOT NULL) AS restore_retry_at
-             FROM canvas_snapshot_schedule WHERE id = 1`,
-         )
+             FROM canvas_snapshot_schedule WHERE id = 1`)
          .one()
       const deadlines = [
          state.auto_due_at,
@@ -913,7 +936,6 @@ export class CanvasRoom extends DurableObject<Env> {
          if (running.operationId !== operationId) throw new Error('RESTORE_BUSY')
          return (await running.promise) as T
       }
-
       const promise = Promise.resolve().then(work)
       this.restoreFlight = { operationId, promise }
       try {
@@ -936,9 +958,7 @@ export class CanvasRoom extends DurableObject<Env> {
                   this.documentId,
                )
                await this.ctx.storage.sync()
-            } catch {
-               // The failed operation is no longer active; a later cleanup can retry pruning.
-            }
+            } catch {}
             throw new Error('RESTORE_FAILED')
          }
          if (operation?.status === 'index-pending') {
@@ -968,9 +988,9 @@ export class CanvasRoom extends DurableObject<Env> {
       }
       const column = columns[point]
       const enabled = this.ctx.storage.sql
-         .exec<{ enabled: number }>(
-            `SELECT ${column} AS enabled FROM canvas_test_controls WHERE id = 1`,
-         )
+         .exec<{
+            enabled: number
+         }>(`SELECT ${column} AS enabled FROM canvas_test_controls WHERE id = 1`)
          .one().enabled
       if (!enabled) return false
       this.ctx.storage.sql.exec(`UPDATE canvas_test_controls SET ${column} = 0 WHERE id = 1`)
@@ -997,13 +1017,20 @@ export class CanvasRoom extends DurableObject<Env> {
    ) {
       if (!this.documentId) return
       const rows = this.ctx.storage.sql
-         .exec<{ id: string; kind: string; created_at: string }>(
+         .exec<{
+            id: string
+            kind: string
+            created_at: string
+         }>(
             'SELECT id, kind, created_at FROM canvas_versions WHERE document_id = ?',
             this.documentId,
          )
          .toArray()
       const pins = this.ctx.storage.sql
-         .exec<{ version_id: string; pre_restore_version_id: string }>(
+         .exec<{
+            version_id: string
+            pre_restore_version_id: string
+         }>(
             "SELECT version_id, pre_restore_version_id FROM canvas_restore_operations WHERE status IN ('preparing', 'prepared')",
          )
          .toArray()
@@ -1065,9 +1092,10 @@ export class CanvasRoom extends DurableObject<Env> {
       this.autoSnapshotRunning = true
       try {
          const state = this.ctx.storage.sql
-            .exec<{ generation: number; covered_revision: number }>(
-               'SELECT generation, covered_revision FROM canvas_snapshot_schedule WHERE id = 1',
-            )
+            .exec<{
+               generation: number
+               covered_revision: number
+            }>('SELECT generation, covered_revision FROM canvas_snapshot_schedule WHERE id = 1')
             .one()
          const currentGeneration = this.generation
          const { captured, snapshot } = this.captureVersionSnapshot()
@@ -1081,7 +1109,11 @@ export class CanvasRoom extends DurableObject<Env> {
          await this.cleanVersions(Date.now(), 'automatic')
          const id = await deterministicVersionId(this.documentId, currentGeneration, revision)
          let version = this.ctx.storage.sql
-            .exec<{ id: string; created_at: string; snapshot_json: string }>(
+            .exec<{
+               id: string
+               created_at: string
+               snapshot_json: string
+            }>(
                'SELECT id, created_at, snapshot_json FROM canvas_versions WHERE id = ? AND document_id = ?',
                id,
                this.documentId,
@@ -1139,9 +1171,9 @@ export class CanvasRoom extends DurableObject<Env> {
    }
    private async recordAutomaticFailure(error: unknown, attemptedRevision: number) {
       const state = this.ctx.storage.sql
-         .exec<{ retry_count: number }>(
-            'SELECT retry_count FROM canvas_snapshot_schedule WHERE id = 1',
-         )
+         .exec<{
+            retry_count: number
+         }>('SELECT retry_count FROM canvas_snapshot_schedule WHERE id = 1')
          .one()
       const delay =
          automaticRetryDelaysMs[Math.min(state.retry_count, automaticRetryDelaysMs.length - 1)]
@@ -1219,7 +1251,9 @@ export class CanvasRoom extends DurableObject<Env> {
          return this.resumeRestore(command.operationId)
       }
       const active = this.ctx.storage.sql
-         .exec<{ id: string }>(
+         .exec<{
+            id: string
+         }>(
             "SELECT id FROM canvas_restore_operations WHERE status IN ('preparing', 'prepared') LIMIT 1",
          )
          .toArray()[0]
@@ -1253,7 +1287,6 @@ export class CanvasRoom extends DurableObject<Env> {
          throw new Error('VERSION_GONE')
       if (!supportedSnapshot(JSON.parse(target.snapshot_json), target.sdk_version))
          throw new Error('SNAPSHOT_INCOMPATIBLE')
-
       const preRestoreVersionId = await deterministicId(
          `pre-restore:${access.documentId}:${command.operationId}`,
       )
@@ -1284,7 +1317,7 @@ export class CanvasRoom extends DurableObject<Env> {
       }
       return this.resumeRestore(command.operationId)
    }
-   private async resumeRestore(operationId: string) {
+   private async resumeRestore(operationId: string): Promise<Record<string, unknown>> {
       const operation = this.restoreOperation(operationId)
       if (!operation) throw new Error('OPERATION_NOT_FOUND')
       if (operation.expires_at <= Date.now() && operation.status !== 'index-pending') {
@@ -1317,11 +1350,12 @@ export class CanvasRoom extends DurableObject<Env> {
          return result
       }
       if (operation.status === 'failed') throw new Error('RESTORE_FAILED')
-
       if (operation.status === 'preparing') {
          await this.cleanVersions(Date.now(), 'pre-restore', operation.version_id)
          const existingSnapshot = this.ctx.storage.sql
-            .exec<{ created_at: string }>(
+            .exec<{
+               created_at: string
+            }>(
                'SELECT created_at FROM canvas_versions WHERE id = ? AND document_id = ?',
                operation.pre_restore_version_id,
                this.documentId,
@@ -1414,11 +1448,9 @@ export class CanvasRoom extends DurableObject<Env> {
       const storedSnapshot = JSON.parse(target.snapshot_json) as Record<string, unknown>
       if (!supportedSnapshot(storedSnapshot, target.sdk_version))
          throw new Error('SNAPSHOT_INCOMPATIBLE')
-      const snapshot = {
-         ...storedSnapshot,
-         schema: supportedCanvasSchema(storedSnapshot.schema),
-      }
-      if (!snapshot.schema) throw new Error('SNAPSHOT_INCOMPATIBLE')
+      const schema = supportedCanvasSchema(storedSnapshot.schema)
+      if (!schema) throw new Error('SNAPSHOT_INCOMPATIBLE')
+      const snapshot = { ...storedSnapshot, schema }
       this.suppressAutoSnapshot = true
       try {
          this.ctx.storage.transactionSync(() => {
@@ -1465,7 +1497,9 @@ export class CanvasRoom extends DurableObject<Env> {
    async alarm() {
       const now = Date.now()
       const active = this.ctx.storage.sql
-         .exec<{ id: string }>(
+         .exec<{
+            id: string
+         }>(
             "SELECT id FROM canvas_restore_operations WHERE status IN ('preparing', 'prepared', 'index-pending') AND (retry_at IS NULL OR retry_at <= ?) ORDER BY created_at LIMIT 1",
             now,
          )
@@ -1525,7 +1559,9 @@ export class CanvasRoom extends DurableObject<Env> {
       const access: Access = JSON.parse(accessHeader)
       const url = new URL(request.url)
       const existingDocument = this.ctx.storage.sql
-         .exec<{ document_id: string }>('SELECT document_id FROM canvas_room_meta WHERE id = 1')
+         .exec<{
+            document_id: string
+         }>('SELECT document_id FROM canvas_room_meta WHERE id = 1')
          .toArray()[0]?.document_id
       if (existingDocument && existingDocument !== access.documentId)
          return new Response('Not found', { status: 404, headers: noStore })
@@ -1535,7 +1571,9 @@ export class CanvasRoom extends DurableObject<Env> {
       )
       await this.reconcileAutoSnapshotSchedule()
       const generation = this.ctx.storage.sql
-         .exec<{ generation: number }>('SELECT generation FROM canvas_state WHERE id = 1')
+         .exec<{
+            generation: number
+         }>('SELECT generation FROM canvas_state WHERE id = 1')
          .one().generation
       if (url.pathname.endsWith('/__test/generation')) {
          if (
@@ -1575,7 +1613,9 @@ export class CanvasRoom extends DurableObject<Env> {
             return new Response('Not found', { status: 404, headers: noStore })
          if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 })
          if (access.role !== 'owner') return new Response('Forbidden', { status: 403 })
-         const body = (await request.json().catch(() => null)) as { point?: unknown } | null
+         const body = (await request.json().catch(() => null)) as {
+            point?: unknown
+         } | null
          const columns: Record<string, string> = {
             'automatic-index': 'fail_automatic_index',
             'pre-restore-index': 'fail_pre_restore_index',
@@ -1596,7 +1636,9 @@ export class CanvasRoom extends DurableObject<Env> {
             return new Response('Not found', { status: 404, headers: noStore })
          if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 })
          if (access.role !== 'owner') return new Response('Forbidden', { status: 403 })
-         const body = (await request.json().catch(() => null)) as { force?: unknown } | null
+         const body = (await request.json().catch(() => null)) as {
+            force?: unknown
+         } | null
          const now = Date.now()
          if (body?.force === 'automatic') {
             this.ctx.storage.sql.exec(
@@ -1737,7 +1779,10 @@ export class CanvasRoom extends DurableObject<Env> {
             const versionId = url.searchParams.get('id')
             if (versionId) {
                const version = this.ctx.storage.sql
-                  .exec<{ metadata: string; snapshot_json: string }>(
+                  .exec<{
+                     metadata: string
+                     snapshot_json: string
+                  }>(
                      `SELECT json_object('id', id, 'documentId', document_id, 'kind', kind,
                      'name', name, 'createdBy', created_by, 'createdAt', created_at,
                      'sdkVersion', sdk_version, 'generation', generation, 'revision', revision) AS metadata,
@@ -1784,7 +1829,9 @@ export class CanvasRoom extends DurableObject<Env> {
          if (access.role === 'viewer')
             return Response.json({ error: 'FORBIDDEN' }, { status: 403, headers: noStore })
          const activeRestore = this.ctx.storage.sql
-            .exec<{ id: string }>(
+            .exec<{
+               id: string
+            }>(
                "SELECT id FROM canvas_restore_operations WHERE status IN ('preparing', 'prepared') LIMIT 1",
             )
             .toArray()[0]
@@ -1806,10 +1853,11 @@ export class CanvasRoom extends DurableObject<Env> {
             return Response.json({ error: 'VALIDATION_FAILED' }, { status: 422, headers: noStore })
          await this.cleanVersions(Date.now())
          const found = this.ctx.storage.sql
-            .exec<{ id: string; document_id: string; name: string }>(
-               'SELECT id, document_id, name FROM canvas_versions WHERE id = ?',
-               input.operationId,
-            )
+            .exec<{
+               id: string
+               document_id: string
+               name: string
+            }>('SELECT id, document_id, name FROM canvas_versions WHERE id = ?', input.operationId)
             .toArray()[0]
          if (found) {
             if (found.name !== name || found.document_id !== access.documentId)
@@ -1821,7 +1869,9 @@ export class CanvasRoom extends DurableObject<Env> {
             return Response.json({ id: found.id, duplicate: true }, { headers: noStore })
          }
          const count = this.ctx.storage.sql
-            .exec<{ count: number }>(
+            .exec<{
+               count: number
+            }>(
                "SELECT COUNT(*) AS count FROM canvas_versions WHERE document_id = ? AND kind = 'milestone'",
                access.documentId,
             )
@@ -1869,7 +1919,9 @@ export class CanvasRoom extends DurableObject<Env> {
       if (url.pathname.endsWith('/checkpoint')) {
          if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 })
          const activeRestore = this.ctx.storage.sql
-            .exec<{ id: string }>(
+            .exec<{
+               id: string
+            }>(
                "SELECT id FROM canvas_restore_operations WHERE status IN ('preparing', 'prepared') LIMIT 1",
             )
             .toArray()[0]
@@ -1896,7 +1948,9 @@ export class CanvasRoom extends DurableObject<Env> {
       )
          return new Response('WebSocket required', { status: 400 })
       const activeRestore = this.ctx.storage.sql
-         .exec<{ id: string }>(
+         .exec<{
+            id: string
+         }>(
             "SELECT id FROM canvas_restore_operations WHERE status IN ('preparing', 'prepared') LIMIT 1",
          )
          .toArray()[0]
@@ -1918,7 +1972,9 @@ export class CanvasRoom extends DurableObject<Env> {
       })
       server.addEventListener('message', (event) => {
          const activeRestore = this.ctx.storage.sql
-            .exec<{ id: string }>(
+            .exec<{
+               id: string
+            }>(
                "SELECT id FROM canvas_restore_operations WHERE status IN ('preparing', 'prepared') LIMIT 1",
             )
             .toArray()[0]
@@ -1944,3 +2000,5 @@ export class CanvasRoom extends DurableObject<Env> {
       return new Response(null, { status: 101, webSocket: client })
    }
 }
+
+export default worker

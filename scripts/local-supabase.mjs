@@ -21,8 +21,7 @@ const images = {
    studio: 'docker.io/supabase/studio:2026.10.12-sha-3699278',
    mail: 'docker.io/axllent/mailpit:v1.27.10',
 }
-
-function run(args, { input, capture = true, allowFailure = false } = {}) {
+const run = (args, { input, capture = true, allowFailure = false } = {}) => {
    return new Promise((accept, reject) => {
       const child = spawn('container', args, {
          stdio: [input === undefined ? 'ignore' : 'pipe', capture ? 'pipe' : 'inherit', 'pipe'],
@@ -43,13 +42,11 @@ function run(args, { input, capture = true, allowFailure = false } = {}) {
       if (input !== undefined) child.stdin.end(input)
    })
 }
-
-async function privateFile(path, contents) {
+const privateFile = async (path, contents) => {
    await writeFile(path, contents, { mode: 0o600 })
    await chmod(path, 0o600)
 }
-
-async function config() {
+const config = async () => {
    await mkdir(state, { recursive: true, mode: 0o700 })
    const path = resolve(state, 'credentials.json')
    try {
@@ -93,39 +90,33 @@ async function config() {
    await privateFile(path, `${JSON.stringify(value, null, 2)}\n`)
    return value
 }
-
-async function inspect(service) {
+const inspect = async (service) => {
    const result = await run(['inspect', name(service)], { allowFailure: true })
    if (result.code !== 0) return null
    return JSON.parse(result.stdout)[0]
 }
-
-async function ip(service) {
+const ip = async (service) => {
    const info = await inspect(service)
    const address = info?.status?.networks?.[0]?.ipv4Address
    if (!address) throw new Error(`No IPv4 address for ${name(service)}`)
    return address.split('/')[0]
 }
-
-async function waitFor(description, probe) {
-   const deadline = Date.now() + 120_000
+const waitFor = async (description, probe) => {
+   const deadline = Date.now() + 120000
    while (Date.now() < deadline) {
       try {
          if (await probe()) return
-      } catch {
-         /* service is starting */
-      }
+      } catch {}
       await new Promise((accept) => setTimeout(accept, 1000))
    }
    throw new Error(
       `Timed out waiting for ${description}. Run container logs ${name(description.toLowerCase())}.`,
    )
 }
-
-async function start(
+const start = async (
    service,
    { env = {}, args = [], ports = [], mounts = [], memory = '256M', entrypoint } = {},
-) {
+) => {
    const existing = await inspect(service)
    if (existing) {
       if (service === 'db') {
@@ -164,8 +155,34 @@ async function start(
    console.log(`Starting ${name(service)} (${images[service]})`)
    await run([...options, images[service], ...args])
 }
-
-async function up() {
+const status = async () => {
+   for (const service of names) {
+      const value = await inspect(service)
+      console.log(`${name(service)}: ${value?.status?.state ?? 'not created'}`)
+   }
+   const settings = JSON.parse(await readFile(resolve(state, 'credentials.json'), 'utf8'))
+   for (const [label, url, headers] of [
+      ['Auth', 'http://127.0.0.1:54321/auth/v1/health', {}],
+      ['REST', 'http://127.0.0.1:54321/rest/v1/', { apikey: settings.anonKey }],
+      [
+         'Realtime',
+         'http://127.0.0.1:54325/api/tenants/realtime-dev/health',
+         { Authorization: `Bearer ${settings.anonKey}` },
+      ],
+      ['Studio', 'http://127.0.0.1:54323/api/platform/profile', {}],
+      ['Mail', 'http://127.0.0.1:54324/livez', {}],
+   ]) {
+      await waitFor(
+         label,
+         async () => (await fetch(url, { headers, signal: AbortSignal.timeout(3000) })).ok,
+      )
+      console.log(`${label}: healthy`)
+   }
+   console.log(
+      `API: http://127.0.0.1:54321\nStudio: http://127.0.0.1:54323\nMail: http://127.0.0.1:54324\nApplication environment: ${resolve(state, 'app.env')}`,
+   )
+}
+const up = async () => {
    // Reject invalid credentials before restarting any running services.
    const githubOAuth = await localGithubOAuth(resolve(state, 'github-oauth.env'))
    await run(['system', 'start'])
@@ -183,7 +200,7 @@ async function up() {
       if (needsDownload) {
          const response = await fetch(
             `https://raw.githubusercontent.com/supabase/supabase/${upstream}/docker/volumes/db/${file}`,
-            { signal: AbortSignal.timeout(30_000) },
+            { signal: AbortSignal.timeout(30000) },
          )
          if (!response.ok) throw new Error(`Downloading ${file} failed: ${response.status}`)
          await writeFile(path, await response.text())
@@ -463,35 +480,6 @@ async function up() {
    )
    await status()
 }
-
-async function status() {
-   for (const service of names) {
-      const value = await inspect(service)
-      console.log(`${name(service)}: ${value?.status?.state ?? 'not created'}`)
-   }
-   const settings = JSON.parse(await readFile(resolve(state, 'credentials.json'), 'utf8'))
-   for (const [label, url, headers] of [
-      ['Auth', 'http://127.0.0.1:54321/auth/v1/health', {}],
-      ['REST', 'http://127.0.0.1:54321/rest/v1/', { apikey: settings.anonKey }],
-      [
-         'Realtime',
-         'http://127.0.0.1:54325/api/tenants/realtime-dev/health',
-         { Authorization: `Bearer ${settings.anonKey}` },
-      ],
-      ['Studio', 'http://127.0.0.1:54323/api/platform/profile', {}],
-      ['Mail', 'http://127.0.0.1:54324/livez', {}],
-   ]) {
-      await waitFor(
-         label,
-         async () => (await fetch(url, { headers, signal: AbortSignal.timeout(3000) })).ok,
-      )
-      console.log(`${label}: healthy`)
-   }
-   console.log(
-      `API: http://127.0.0.1:54321\nStudio: http://127.0.0.1:54323\nMail: http://127.0.0.1:54324\nApplication environment: ${resolve(state, 'app.env')}`,
-   )
-}
-
 try {
    const action = process.argv[2] ?? 'status'
    if (action === 'up') await up()

@@ -1,16 +1,18 @@
-export const instant = false
-
 import Link from 'next/link'
 import { connection } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { userDisplayName } from '@/lib/user-display-name'
 import { DocumentList } from './ui'
 
-export default async function Documents({
-   searchParams,
-}: {
-   searchParams: Promise<{ logout?: string }>
-}) {
+export const instant = false
+
+type DocumentsPageProps = {
+   searchParams: Promise<{
+      logout?: string
+   }>
+}
+
+const DocumentsPage = async ({ searchParams }: DocumentsPageProps) => {
    await connection()
    const { logout } = await searchParams
    let user = null
@@ -65,3 +67,5 @@ export default async function Documents({
       </main>
    )
 }
+
+export default DocumentsPage

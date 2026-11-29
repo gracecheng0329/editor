@@ -13,8 +13,7 @@ const upgrade = {
    'Sec-WebSocket-Version': '13',
    'Sec-WebSocket-Key': 'dGhlIHNhbXBsZSBub25jZQ==',
 }
-
-function trackRoom(page: import('@playwright/test').Page, documentId: string) {
+const trackRoom = (page: import('@playwright/test').Page, documentId: string) => {
    const tickets: string[] = []
    const closedAt: number[] = []
    page.on('websocket', (socket) => {
@@ -26,21 +25,22 @@ function trackRoom(page: import('@playwright/test').Page, documentId: string) {
    })
    return { tickets, closedAt }
 }
-
-async function newDocument(context: import('@playwright/test').BrowserContext, title: string) {
+const newDocument = async (context: import('@playwright/test').BrowserContext, title: string) => {
    const response = await context.request.post('/api/documents', {
       headers: { Origin: origin },
       data: { title },
    })
    expect(response.status()).toBe(201)
-   return response.json() as Promise<{ id: string; title: string }>
+   return response.json() as Promise<{
+      id: string
+      title: string
+   }>
 }
-
 test('revoked editors lose their live lease, while a valid share token reconnects read-only', async ({
    browser,
    request,
 }) => {
-   test.setTimeout(120_000)
+   test.setTimeout(120000)
    const owner = await registeredUser(false, 'Revocation owner')
    const withShare = await registeredUser(true, 'Revoked editor with share')
    const withoutShare = await registeredUser(true, 'Revoked editor without share')
@@ -71,13 +71,11 @@ test('revoked editors lose their live lease, while a valid share token reconnect
       })
       expect(share.error).toBeNull()
       assert(share.data?.token, 'Expected an active share token')
-
       const ownerPage = await ownerContext.newPage()
       await ownerPage.goto(`/documents/${document.id}`)
       await openObjectPanel(ownerPage)
       await addNode(ownerPage, 'Orders API')
       await expect(ownerPage.getByLabel('保存狀態')).toHaveText('已確認持久化')
-
       const sharePage = await shareEditorContext.newPage()
       const privatePage = await privateEditorContext.newPage()
       const shareSockets = trackRoom(sharePage, document.id)
@@ -92,7 +90,6 @@ test('revoked editors lose their live lease, while a valid share token reconnect
       ])
       expect(shareSockets.tickets.length).toBeGreaterThan(0)
       expect(privateSockets.tickets.length).toBeGreaterThan(0)
-
       const staleShareEditorTicket = shareSockets.tickets.at(-1)
       const stalePrivateEditorTicket = privateSockets.tickets.at(-1)
       assert(staleShareEditorTicket && stalePrivateEditorTicket)
@@ -106,7 +103,6 @@ test('revoked editors lose their live lease, while a valid share token reconnect
          )
          expect(revoked.status()).toBe(200)
       }
-
       const editorSession = (await withShare.client.auth.getSession()).data.session
       assert(editorSession, 'Expected the revoked editor session to remain in the browser')
       const memberRenewal = await request.post(`${service}/documents/${document.id}/session`, {
@@ -118,27 +114,24 @@ test('revoked editors lose their live lease, while a valid share token reconnect
       })
       expect(viewerRenewal.status()).toBe(200)
       expect(viewerRenewal.headers()['cache-control']).toContain('no-store')
-
       await Promise.all([
          expect
-            .poll(() => shareSockets.closedAt.length, { timeout: 62_000 })
+            .poll(() => shareSockets.closedAt.length, { timeout: 62000 })
             .toBeGreaterThan(shareCloseCount),
          expect
-            .poll(() => privateSockets.closedAt.length, { timeout: 62_000 })
+            .poll(() => privateSockets.closedAt.length, { timeout: 62000 })
             .toBeGreaterThan(privateCloseCount),
       ])
       const shareClosedAt = shareSockets.closedAt.at(-1)
       const privateClosedAt = privateSockets.closedAt.at(-1)
       assert(shareClosedAt !== undefined && privateClosedAt !== undefined)
-      expect(shareClosedAt - revokedAt).toBeLessThanOrEqual(60_000)
-      expect(privateClosedAt - revokedAt).toBeLessThanOrEqual(60_000)
-
+      expect(shareClosedAt - revokedAt).toBeLessThanOrEqual(60000)
+      expect(privateClosedAt - revokedAt).toBeLessThanOrEqual(60000)
       await expect(sharePage.getByLabel('畫布節點')).toContainText('Orders API')
       await expect(sharePage.getByText('觀看者・唯讀').first()).toBeVisible()
       await expect(sharePage.getByRole('button', { name: '新增節點', exact: true })).toHaveCount(0)
       await expect(privatePage.getByLabel('畫布存取已撤銷')).toBeVisible()
       await expect(privatePage.getByLabel('保存狀態')).toHaveCount(0)
-
       for (const ticket of [staleShareEditorTicket, stalePrivateEditorTicket]) {
          const denied = await request.get(
             `${service}/documents/${document.id}?ticket=${encodeURIComponent(ticket)}&sessionId=${crypto.randomUUID()}`,
@@ -146,9 +139,7 @@ test('revoked editors lose their live lease, while a valid share token reconnect
          )
          expect(denied.status()).toBe(401)
       }
-
       await attemptReadOnlyWrite(browser, document.id, share.data.token, 'Unauthorized')
-
       await addNode(ownerPage, 'Billing API')
       await expect(ownerPage.getByLabel('保存狀態')).toHaveText('已確認持久化')
       await expect(sharePage.getByLabel('畫布節點')).toContainText('Billing API')
@@ -167,12 +158,11 @@ test('revoked editors lose their live lease, while a valid share token reconnect
       await Promise.all([owner.cleanup(), withShare.cleanup(), withoutShare.cleanup()])
    }
 })
-
 test('revoking a share token closes its viewer lease without interrupting owner or editor', async ({
    browser,
    request,
 }) => {
-   test.setTimeout(180_000)
+   test.setTimeout(180000)
    const owner = await registeredUser(false, 'Share owner')
    const editor = await registeredUser(true, 'Share editor')
    const ownerContext = await browser.newContext()
@@ -197,7 +187,6 @@ test('revoking a share token closes its viewer lease without interrupting owner 
       })
       expect(share.error).toBeNull()
       assert(share.data?.token, 'Expected an active share token')
-
       const ownerPage = await ownerContext.newPage()
       const editorPage = await editorContext.newPage()
       const viewerPage = await viewerContext.newPage()
@@ -217,7 +206,6 @@ test('revoking a share token closes its viewer lease without interrupting owner 
       assert(staleViewerTicket)
       const closeCount = viewerSockets.closedAt.length
       const revokedAt = Date.now()
-
       const disabled = await owner.client.rpc('set_document_share', {
          target_id: document.id,
          enable: false,
@@ -239,20 +227,18 @@ test('revoking a share token closes its viewer lease without interrupting owner 
          data: { token: share.data.token },
       })
       expect(invalidResolve.status()).toBe(404)
-
       await expect
-         .poll(() => viewerSockets.closedAt.length, { timeout: 62_000 })
+         .poll(() => viewerSockets.closedAt.length, { timeout: 62000 })
          .toBeGreaterThan(closeCount)
       const viewerClosedAt = viewerSockets.closedAt.at(-1)
       assert(viewerClosedAt !== undefined)
-      expect(viewerClosedAt - revokedAt).toBeLessThanOrEqual(60_000)
+      expect(viewerClosedAt - revokedAt).toBeLessThanOrEqual(60000)
       await expect(viewerPage.getByText('分享連結無效或已撤銷。', { exact: true })).toBeVisible()
       const stale = await request.get(
          `${service}/documents/${document.id}?ticket=${encodeURIComponent(staleViewerTicket)}&sessionId=${crypto.randomUUID()}`,
          { headers: upgrade },
       )
       expect(stale.status()).toBe(401)
-
       await openObjectPanel(ownerPage)
       await addNode(ownerPage, 'Owner remains connected')
       await expect(ownerPage.getByLabel('保存狀態')).toHaveText('已確認持久化')

@@ -1,29 +1,40 @@
 'use client'
+
 import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
+import { type DocumentSummary, readDocumentList } from '@/lib/document-data'
+import { useLatestRequest } from '@/lib/use-latest-request'
 
-type Document = { id: string; title: string; updated_at: string }
-export function DocumentList() {
-   const [documents, setDocuments] = useState<Document[] | null>(null)
+export const DocumentList = () => {
+   const [documents, setDocuments] = useState<DocumentSummary[] | null>(null)
    const [title, setTitle] = useState('')
    const [error, setError] = useState('')
-   const [busy, setBusy] = useState(false)
+   const [isCreating, setIsCreating] = useState(false)
+   const [isLoading, setIsLoading] = useState(true)
+   const startRequest = useLatestRequest()
    const load = useCallback(async () => {
+      const signal = startRequest()
+      setIsLoading(true)
       try {
-         const response = await fetch('/api/documents', { cache: 'no-store' })
+         const response = await fetch('/api/documents', { cache: 'no-store', signal })
          if (!response.ok) throw new Error()
-         setDocuments(await response.json())
+         const value: unknown = await response.json()
+         if (signal.aborted) return
+         setDocuments(readDocumentList(value))
          setError('')
       } catch {
-         setError('無法載入文件，請再試一次。')
+         if (!signal.aborted) setError('無法載入文件，請再試一次。')
+      } finally {
+         if (!signal.aborted) setIsLoading(false)
       }
-   }, [])
+   }, [startRequest])
    useEffect(() => {
       void Promise.resolve().then(load)
    }, [load])
-   async function create(event: React.FormEvent) {
+   const handleCreate = async (event: React.FormEvent) => {
       event.preventDefault()
-      setBusy(true)
+      if (isCreating) return
+      setIsCreating(true)
       setError('')
       try {
          const response = await fetch('/api/documents', {
@@ -40,20 +51,21 @@ export function DocumentList() {
       } catch {
          setError('建立失敗，請再試一次。')
       } finally {
-         setBusy(false)
+         setIsCreating(false)
       }
    }
    return (
       <>
-         <form onSubmit={create} className='document-form'>
+         <form onSubmit={handleCreate} className='document-form'>
             <label htmlFor='title'>新文件標題</label>
             <div>
                <input id='title' value={title} onChange={(e) => setTitle(e.target.value)} />
-               <button type='submit' className='primary-button' disabled={busy}>
+               <button type='submit' className='primary-button' disabled={isCreating}>
                   建立文件
                </button>
             </div>
          </form>
+         {isLoading && <p role='status'>正在載入文件…</p>}
          {error && (
             <p role='alert' className='notice'>
                {error}{' '}
@@ -63,11 +75,11 @@ export function DocumentList() {
             </p>
          )}
          {documents &&
-            (documents.length ? (
+            (documents.length > 0 ? (
                <ul className='document-list'>
                   {documents.map((doc) => (
                      <li key={doc.id}>
-                        <Link href={`/documents/${doc.id}`}>
+                        <Link href={`/documents/${encodeURIComponent(doc.id)}`}>
                            {doc.title} <span>開啟 →</span>
                         </Link>
                      </li>

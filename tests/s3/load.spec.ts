@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test'
 import { registeredUser } from '../s1/sharing-fixtures'
 import { openObjectPanel } from '../s2/canvas-fixtures'
 
-async function drawStroke(page: import('@playwright/test').Page, x: number, y: number) {
+const drawStroke = async (page: import('@playwright/test').Page, x: number, y: number) => {
    const canvas = page.locator('.tl-canvas').first()
    const bounds = await canvas.boundingBox()
    if (!bounds) throw new Error('Canvas drawing surface is not visible')
@@ -14,12 +14,11 @@ async function drawStroke(page: import('@playwright/test').Page, x: number, y: n
    await page.mouse.move(bounds.x + x + 60, bounds.y + y + 20, { steps: 2 })
    await page.mouse.up()
 }
-
 test('AC-15 S3 baseline: five sessions with 300 nodes, 100 connections and 100 strokes', async ({
    browser,
 }) => {
    test.skip(process.env.S3_LOAD !== '1', 'Run explicitly with S3_LOAD=1')
-   test.setTimeout(600_000)
+   test.setTimeout(600000)
    const origin = 'http://127.0.0.1:3102'
    const users = await Promise.all(
       Array.from({ length: 5 }, (_, i) => registeredUser(true, `S3 load ${i}`)),
@@ -55,7 +54,6 @@ test('AC-15 S3 baseline: five sessions with 300 nodes, 100 connections and 100 s
             ).status(),
          ).toBe(200)
       }
-
       const pages = await Promise.all(contexts.map((context) => context.newPage()))
       for (const page of pages) page.on('pageerror', (error) => errors.push(error.message))
       await Promise.all(pages.map((page) => page.goto(`/documents/${document.id}`)))
@@ -78,7 +76,6 @@ test('AC-15 S3 baseline: five sessions with 300 nodes, 100 connections and 100 s
       for (let i = 0; i < 100; i++) {
          await drawStroke(author, 420 + (i % 10) * 28, 220 + Math.floor(i / 10) * 28)
       }
-
       await Promise.all(
          pages.map(async (page, i) => {
             await expect(page.getByLabel('畫布節點').getByRole('listitem')).toHaveCount(300)
@@ -88,7 +85,9 @@ test('AC-15 S3 baseline: five sessions with 300 nodes, 100 connections and 100 s
             await expect(page.getByLabel('保存狀態')).toHaveText('已確認持久化')
          }),
       )
-      console.info('AC-15 baseline: 500 objects synchronized; starting five-minute operation window')
+      console.info(
+         'AC-15 baseline: 500 objects synchronized; starting five-minute operation window',
+      )
       const started = performance.now()
       for (let round = 0; round < 300; round++) {
          const due = started + round * 1000
@@ -112,7 +111,7 @@ test('AC-15 S3 baseline: five sessions with 300 nodes, 100 connections and 100 s
             }),
          )
       }
-      const remaining = started + 300_000 - performance.now()
+      const remaining = started + 300000 - performance.now()
       if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining))
       operationWindowSeconds = (performance.now() - started) / 1000
       const referenceNodes = await author.getByLabel('畫布節點').textContent()
