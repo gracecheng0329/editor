@@ -741,6 +741,8 @@ const worker = {
             })
          }
          if (match[2] === 'checkpoint' && request.method === 'POST') {
+            if (access.role === 'viewer')
+               return Response.json({ error: 'FORBIDDEN' }, { status: 403, headers: cors })
             const session = await currentSession(access, env)
             if (session instanceof Response)
                return new Response(session.body, { status: session.status, headers: cors })
