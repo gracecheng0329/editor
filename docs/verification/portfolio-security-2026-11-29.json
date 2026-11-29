@@ -1,0 +1,33 @@
+{
+  "date": "2026-11-29T13:16:34.841Z",
+  "mode": "deployed-production",
+  "appOrigin": "https://editor-gracecheng0329s-projects.vercel.app",
+  "workerOrigin": "https://editor-canvas.yurisine7.workers.dev",
+  "supabaseOrigin": "https://gnmaayjhlnrlqcpxkjjw.supabase.co",
+  "appCommit": "fa49c0435abed2b8c081fbc254ddecc54fac715a",
+  "workerVersion": "ac94d467-dfac-4737-bf0e-1214567a3ea9",
+  "regions": "web=iad1; Supabase=ap-northeast-2; Worker colo observed by security smoke",
+  "network": "Taipei host; no artificial throttling; WAN RTT not calibrated",
+  "browser": "158.0.8127.37",
+  "node": "v24.18.0",
+  "cpu": "Apple M5",
+  "cores": 10,
+  "memoryGiB": 24,
+  "packages": {
+    "next": "16.4.5",
+    "react": "19.3.0",
+    "tldraw": "5.5.2",
+    "@tldraw/sync": "5.5.2",
+    "@supabase/supabase-js": "2.118.0"
+  },
+  "completed": true,
+  "checks": [
+    "Worker health",
+    "Exact CORS origin",
+    "Anonymous checkpoint, untrusted Origin and forged WebSocket rejected",
+    "Unauthenticated test controls unavailable",
+    "Product login targets configured Supabase GitHub provider and callback"
+  ],
+  "workerColo": "NRT",
+  "scope": "Public deployment smoke only; authorized refusal and RLS/Realtime require other suites"
+}

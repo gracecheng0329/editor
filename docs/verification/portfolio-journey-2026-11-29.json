@@ -1,0 +1,26 @@
+{
+  "date": "2026-11-29T13:47:40.555Z",
+  "mode": "local-services",
+  "frontendMode": "production-build",
+  "appOrigin": "http://127.0.0.1:3102",
+  "workerOrigin": "http://127.0.0.1:8789",
+  "appCommit": "fa49c0435abed2b8c081fbc254ddecc54fac715a",
+  "workerVersion": "local-workerd",
+  "regions": "local workerd/SQLite and Supabase containers",
+  "network": "loopback; no throttling; no WAN",
+  "browser": "158.0.8127.37",
+  "node": "v24.18.0",
+  "cpu": "Apple M5",
+  "cores": 10,
+  "memoryGiB": 24,
+  "packages": {
+    "next": "16.4.5",
+    "react": "19.3.0",
+    "tldraw": "5.5.2",
+    "@tldraw/sync": "5.5.2",
+    "@supabase/supabase-js": "2.118.0"
+  },
+  "completed": true,
+  "errors": [],
+  "scope": "Core journey only; see AC evidence matrix for remaining contracts"
+}

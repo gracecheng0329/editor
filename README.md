@@ -1,6 +1,6 @@
 # Archly 架構白板
 
-Archly 是以系統架構討論為目標的白板專案，使用 Next.js、React 與 tldraw 建立互動介面。目前已實作 GitHub 登入、私密文件中繼資料管理、觀看連結與編輯者授權；另提供可操作的本機白板原型，以及獨立的多人同步技術驗證環境。
+Archly 是以系統架構討論為目標的白板專案，使用 Next.js、React 與 tldraw 建立互動介面。正式文件提供 GitHub 登入、私密文件、分享與邀請、即時協作、離線重連、留言及版本預覽／安全還原。完整發布驗收的實測結果與剩餘限制見 [作品集驗收](docs/verification/portfolio-acceptance.md)。
 
 ## 已實作功能與入口
 
@@ -9,7 +9,7 @@ Archly 是以系統架構討論為目標的白板專案，使用 Next.js、React
 | `/` | 產品介紹、GitHub 登入入口 | 經 Supabase Auth 完成登入 |
 | `/documents` | 建立文件、列出自己擁有及受邀的文件、取得協作邀請 ID | 需要登入；中繼資料保存於 Postgres |
 | `/documents/[id]` | FigJam 風格元件庫、浮動工具列、協作者與保存狀態；標題、分享與編輯者管理 | 正式 Auth／RLS、tldraw sync 與 Durable Object 保存；進階物件設定由右上按鈕開啟 |
-| `/share#<token>` | 匿名以有效觀看連結讀取文件標題及觀看者身分 | 尚無畫布閱讀；撤銷或輪替後，舊連結的新請求會被拒絕 |
+| `/share#<token>` | 有效觀看連結的即時唯讀畫布、留言及歷史閱讀 | 匿名可閱讀，登入後可留言；撤銷或輪替會使舊連結失效 |
 | `/prototype` | 本機架構白板 | 使用瀏覽器儲存，未連接產品文件或雲端同步 |
 | `/g0` | 畫布與同步技術驗證 | 僅開發模式且 `G0_ENABLED=1` 時開放；同步測試由測試工具提供票證與本機 Worker |
 
@@ -24,7 +24,7 @@ Archly 是以系統架構討論為目標的白板專案，使用 Next.js、React
 
 ### 正式協作畫布
 
-正式頁面與 `/prototype` 共用浮動介面、架構元件庫、工具列和縮放控制。正式頁面的標題、權限、協作者及保存狀態來自實際服務；不會讀取原型的本機標題、留言、里程碑或示範畫布。右上「物件與連線」開啟座標、尺寸、連線端點與標籤設定；留言和版本面板明示待交付。
+正式頁面與 `/prototype` 共用浮動介面、架構元件庫、工具列和縮放控制。正式頁面的標題、權限、協作者、留言、版本及保存狀態來自實際服務；不會讀取原型的本機資料。右上「物件與連線」開啟座標、尺寸、連線端點與標籤設定；「留言討論」與「版本歷史」提供討論、里程碑及還原流程。
 
 詳見 [介面整合驗證](docs/verification/formal-workspace.md)。
 
@@ -46,11 +46,11 @@ G0 已有本機測試覆蓋 SDK 掛載、觀看者服務端拒寫、同世代離
 | 畫布 | tldraw 5.5.2 | 正式／本機白板、自訂架構節點及 G0 畫布 |
 | 同步驗證 | `@tldraw/sync`、`@tldraw/sync-core`、`@tldraw/tlschema` 5.5.2 | 正式文件及 G0 的 WebSocket 房間與同步協定 |
 | Worker runtime | Cloudflare Durable Objects SQLite、Miniflare、esbuild | 正式權威畫布、可靠保存及 G0 世代驗證 |
-| 身分與產品資料 | Supabase Auth、Postgres、`@supabase/ssr` | GitHub 登入、文件中繼資料、RLS 與分享／編輯者 RPC |
+| 身分與產品資料 | Supabase Auth、Postgres、Realtime、`@supabase/ssr` | GitHub 登入、文件／留言／版本索引、RLS 與受權限保護的留言通知 |
 | 樣式與圖示 | Tailwind CSS 4、CSS、Lucide React | 白板與產品介面 |
 | 驗證 | Playwright、Node.js test runner、Biome、TypeScript | 瀏覽器旅程、API／RLS 整合及工具測試 |
 
-架構決策採用單一畫布同步引擎，並分開畫布與產品資料的權威來源。正式整合的目標分工見 [ADR](docs/ADR/README.md)；Durable Object 已用於正式畫布與 G0，本機 Supabase 環境未提供 Realtime、Storage 或 Edge Functions。
+架構決策採用單一畫布同步引擎，並分開畫布與產品資料的權威來源，詳見 [ADR](docs/ADR/README.md)。Durable Object 保存權威畫布；Postgres 保存留言及版本，Realtime 提供留言變更通知。本機 Supabase 已包含 Realtime，不使用 Storage 或 Edge Functions。
 
 主要目錄：
 
@@ -63,6 +63,7 @@ supabase/migrations/    文件、分享、編輯者及授權的 SQL migrations
 scripts/                本機服務、migration、OAuth preflight 與驗證工具
 tests/s1/               文件與存取管理整合測試
 tests/g0/               畫布同步技術驗證
+tests/portfolio/        正式／本機核心旅程、部署安全與完整負載驗收
 docs/                   規格、架構決策、操作與驗收紀錄
 ```
 
@@ -71,7 +72,7 @@ docs/                   規格、架構決策、操作與驗收紀錄
 ### 環境需求
 
 - 建議使用 Node.js 24；既有 G0 紀錄使用 Node.js 24.18.0。
-- 使用 `package.json` 指定的 pnpm 11.18.0。
+- 使用 `package.json` 指定的 pnpm 12.18.0。
 - 瀏覽器整合測試使用本機 Google Chrome（設定為 `channel: 'chrome'`）。
 - 若使用內附本機 Supabase 腳本，需要 Apple silicon、macOS 26+ 與已安裝的 Apple `container`。這條路徑不依賴 Docker 或 Supabase CLI。
 
@@ -163,7 +164,7 @@ pnpm exec next build --webpack
 
 ```sh
 pnpm db:migrate:local
-pnpm test:s1
+pnpm exec playwright test --config playwright.s1.config.ts
 ```
 
 測試自動啟動獨立 Next.js 服務，覆蓋登入失敗處理、文件建立／改名／重載、分享輪替／撤銷、編輯者授權，以及直接 Data API／RPC 的權限邊界。測試會使用真實本機 Auth／Postgres 與隔離測試身分，並透過容器操作準備部分身分資料；不能取代真實 GitHub 雙帳號驗收。
@@ -173,7 +174,7 @@ pnpm test:s1
 需要 Chrome，並保留 port 3100、8787、8788；不需要 Supabase：
 
 ```sh
-pnpm test:g0
+pnpm exec playwright test --config playwright.g0.config.ts
 ```
 
 測試自動啟動 Next.js、Miniflare Worker 與重啟控制器，使用本輪獨立的暫存 SQLite 目錄。請將型別檢查與瀏覽器測試依序執行，避免 Next.js 生成型別時發生競爭。
@@ -193,6 +194,8 @@ node scripts/s1-preflight.mjs http://127.0.0.1:3000 http://127.0.0.1:54321
 既有紀錄包含 G0 六項本機測試、S1 十二項整合測試，以及 2026-11-05 單一真實 GitHub 帳號的遠端文件與匿名分享驗收。第二個真實 GitHub 帳號的邀請／撤權旅程仍未驗證；詳細日期、版本與限制以各驗收文件為準，這些紀錄不表示本次 README 更新重新執行了完整測試。
 
 ## 部署與文件入口
+
+正式展示入口：[Archly](https://editor-gracecheng0329s-projects.vercel.app)。完整操作腳本、部署環境核對、AC-01–AC-19 對照，以及五會話／500 物件／五分鐘負載工具見 [作品集部署與完整協作展示驗收](docs/verification/portfolio-acceptance.md)。尚未完成的正式驗收會明列，不能把局部 smoke 或本機原型當成全產品通過。
 
 Next.js 已設定 `output: 'standalone'`。現有遠端驗收使用 Vercel 與託管 Supabase；OAuth、環境變數及遠端 migrations 的設定方式見 [OAuth／部署指南](docs/verification/s1-oauth-deployment.md)。本機 migration runner 不接受遠端目標；既有遠端資料庫需先核對 migration 狀態。公開部署畫布前，另需確認 [專案背景](CONTEXT.md) 所列的 tldraw 授權要求。
 
