@@ -127,19 +127,25 @@ node scripts/local-supabase.mjs stop
 ```dotenv
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
 NEXT_PUBLIC_SUPABASE_ANON_KEY=<本機 app.env 中的公開 anon key>
+CF_AI_ACCOUNT_ID=<Cloudflare account ID>
+CF_AI_API_TOKEN=<Cloudflare API token with Workers AI permission>
+# Optional; defaults to @cf/meta/llama-3.3-70b-instruct-fp8-fast
+CF_AI_MODEL=@cf/meta/llama-3.3-70b-instruct-fp8-fast
 ```
 
 | 變數 | 何時需要 | 來源與用途 |
 | --- | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | 登入與產品文件功能 | 本機 API URL，或託管 Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | 登入與產品文件功能 | 對應專案的公開 anon／publishable key；不可填 service-role key |
+| `CF_AI_ACCOUNT_ID`、`CF_AI_API_TOKEN` | 啟用文件 AI 助理 | Cloudflare Workers AI 帳號 ID 與伺服器端 token；只放在 server-side `.env.local` 或部署平台的 server-only 環境變數，不得加 `NEXT_PUBLIC_`。未設定時，其他功能照常運作，AI API 會拒絕生成 |
+| `CF_AI_MODEL` | 更換 Workers AI 模型 | 可選；預設 `@cf/meta/llama-3.3-70b-instruct-fp8-fast`，由伺服器端讀取 |
 | `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET` | 本機真實 GitHub OAuth | 只放 `.local-supabase/github-oauth.env`，由啟動腳本交給 GoTrue；不放前端變數 |
 | `S1_CREDENTIALS_FILE` | S1 測試使用其他憑證路徑時 | 預設讀取 `.local-supabase/credentials.json`；可供獨立 worktree 指向既有本機環境 |
 | `S1_ENABLED=1` | S1 Playwright 測試 | 測試設定自動提供，將 Next.js 產物分離至 `.next-s1` |
 | `G0_ENABLED=1` | 開發模式的 G0 驗證頁面 | G0 測試設定自動提供，並將產物分離至 `.next-g0` |
 | `G0_TEST_SECRET` | G0 Worker 與測試控制器 | Playwright 設定自動產生測試金鑰；不提供給瀏覽器 |
 
-`.env*` 與 `.local-supabase/` 已由 Git 忽略。產品 Next.js 不需要 service-role key 或 GitHub client secret；測試工具才會使用本機私密憑證建立與清理測試身分。
+`.env*` 與 `.local-supabase/` 已由 Git 忽略。產品 Next.js 不需要 service-role key 或 GitHub client secret；測試工具才會使用本機私密憑證建立與清理測試身分。AI 助理採 Cloudflare Workers AI 執行推論，Vercel 本身不執行模型。應用程式會按 UTC 日預留最多 10,000 個 Workers AI neurons，並在第 11 次個人請求後限流；這是應用層保護，不是 Cloudflare 帳單保證。Workers AI 的免費額度由 Cloudflare 帳號共用；若帳號採付費方案、其他工作負載用掉免費額度，或模型實際消耗超出預留值，Cloudflare 仍可能計費。需要確保不產生超額費用時，請使用專用的 Workers Free 帳號並在 Cloudflare 確認方案與用量。
 
 ## 檢查與測試
 
