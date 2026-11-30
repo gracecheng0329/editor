@@ -31,6 +31,7 @@ import {
 import 'tldraw/tldraw.css'
 import { ModalFrame } from '@/app/web/whiteboard/workspace-surfaces'
 import { SyncedWorkspaceUi, WorkspaceUnavailable } from '@/app/web/whiteboard/workspace-ui'
+import { AiChat } from './ai-chat'
 import { syncedBindingUtils } from './arrow-binding'
 import { DocumentComments } from './comments'
 import { ObjectTools } from './object-tools'
@@ -1162,6 +1163,7 @@ const ConnectedCanvas = ({
                   />
                )
             )}
+            {!isReadOnly && workspace && <AiChat documentId={documentId} />}
          </Tldraw>
       </section>
    )
