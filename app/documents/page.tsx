@@ -3,7 +3,6 @@ import { connection } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { userDisplayName } from '@/lib/user-display-name'
 import { DocumentList } from './ui'
-import Whiteboard from '../web/whiteboard/whiteboard'
 
 export const instant = false
 

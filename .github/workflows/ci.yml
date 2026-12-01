@@ -1,0 +1,89 @@
+name: CI
+
+on:
+   pull_request:
+      branches:
+         - main
+   push:
+      branches:
+         - main
+
+permissions:
+   contents: read
+
+concurrency:
+   group: ci-${{ github.workflow }}-${{ github.ref }}
+   cancel-in-progress: true
+
+jobs:
+   checks:
+      name: Lint, typecheck, build
+      runs-on: ubuntu-latest
+      timeout-minutes: 15
+      steps:
+         - name: Checkout code
+           uses: actions/checkout@v4
+
+         - name: Setup pnpm
+           uses: pnpm/action-setup@v4
+           with:
+              version: 12.18.0
+
+         - name: Setup Node.js
+           uses: actions/setup-node@v4
+           with:
+              node-version: 24
+              cache: pnpm
+
+         - name: Install dependencies
+           run: pnpm install --frozen-lockfile
+
+         - name: Lint
+           run: pnpm lint
+
+         - name: Type-check app
+           run: pnpm exec tsc --noEmit
+
+         - name: Type-check G0 worker
+           run: pnpm exec tsc -p g0/tsconfig.json
+
+         - name: Build
+           run: pnpm exec next build --webpack
+
+   g0:
+      name: G0 canvas sync tests
+      runs-on: ubuntu-latest
+      timeout-minutes: 15
+      steps:
+         - name: Checkout code
+           uses: actions/checkout@v4
+
+         - name: Setup pnpm
+           uses: pnpm/action-setup@v4
+           with:
+              version: 12.18.0
+
+         - name: Setup Node.js
+           uses: actions/setup-node@v4
+           with:
+              node-version: 24
+              cache: pnpm
+
+         - name: Install dependencies
+           run: pnpm install --frozen-lockfile
+
+         - name: Install Chrome
+           run: pnpm exec playwright install --with-deps chrome
+
+         - name: Run G0 tests
+           run: pnpm exec playwright test --config playwright.g0.config.ts
+
+         - name: Upload test report
+           if: failure()
+           uses: actions/upload-artifact@v4
+           with:
+              name: g0-playwright-report
+              path: |
+                 playwright-report/
+                 test-results/
+              retention-days: 7
