@@ -41,6 +41,9 @@ jobs:
          - name: Lint
            run: pnpm lint
 
+         - name: Generate Next.js route types
+           run: pnpm exec next typegen
+
          - name: Type-check app
            run: pnpm exec tsc --noEmit
 
