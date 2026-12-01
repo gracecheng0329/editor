@@ -308,6 +308,7 @@ export const AiChat = ({ documentId }: { documentId: string }) => {
       }
    }
    const pointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
+      event.stopPropagation()
       drag.current = {
          start: position,
          point: { x: event.clientX, y: event.clientY },
@@ -388,7 +389,11 @@ export const AiChat = ({ documentId }: { documentId: string }) => {
             </button>
          )}
          {open && (
-            <aside className={styles.panel} aria-label='AI 助理'>
+            <aside
+               className={styles.panel}
+               aria-label='AI 助理'
+               onPointerDown={(event) => event.stopPropagation()}
+            >
                <header className={styles.head}>
                   <h2>
                      <Bot size={18} /> AI 助理
