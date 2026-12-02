@@ -62,7 +62,11 @@ const create = async (rest) => {
       const client = createServerClient(supabaseUrl, credentials.anonKey, {
          cookies: {
             getAll: () => [...cookies].map(([name, value]) => ({ name, value })),
-            setAll: (values) => values.forEach(({ name, value }) => cookies.set(name, value)),
+            setAll: (values) => {
+               values.forEach(({ name, value }) => {
+                  cookies.set(name, value)
+               })
+            },
          },
       })
       const signin = await client.auth.signInWithPassword({ email, password })
