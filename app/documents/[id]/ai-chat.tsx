@@ -10,7 +10,6 @@ import {
    insertAiDiagram,
    insertAiText,
 } from './ai-canvas'
-import styles from './ai-chat.module.css'
 
 type Mode = 'auto' | 'architecture' | 'flowchart' | 'text'
 type Artifact = {
@@ -343,7 +342,7 @@ export const AiChat = ({ documentId }: { documentId: string }) => {
             <button
                type='button'
                ref={launcher}
-               className={styles.launcher}
+               className='ai-chat-launcher'
                style={{ left: position.x, top: position.y }}
                aria-label='開啟 AI 助理'
                title='開啟 AI 助理；可拖曳位置'
@@ -390,11 +389,11 @@ export const AiChat = ({ documentId }: { documentId: string }) => {
          )}
          {open && (
             <aside
-               className={styles.panel}
+               className='ai-chat-panel'
                aria-label='AI 助理'
                onPointerDown={(event) => event.stopPropagation()}
             >
-               <header className={styles.head}>
+               <header className='ai-chat-head'>
                   <h2>
                      <Bot size={18} /> AI 助理
                   </h2>
@@ -414,20 +413,20 @@ export const AiChat = ({ documentId }: { documentId: string }) => {
                      </button>
                   </span>
                </header>
-               <p className={styles.notice}>
+               <p className='ai-chat-notice'>
                   訊息與你選擇附上的畫布摘錄會送至 Cloudflare Workers AI。免費額度由帳號共用；每日預留上限是估算值，付費方案或其他工作負載用完免費額度時仍可能產生費用。
                </p>
-               <div className={styles.messages}>
+               <div className='ai-chat-messages'>
                   {messages.map((message) => (
                      <article
                         key={message.id}
-                        className={`${styles.message} ${message.role === 'user' ? styles.user : styles.assistant}`}
+                        className={`ai-chat-message ${message.role === 'user' ? 'ai-chat-user' : 'ai-chat-assistant'}`}
                      >
                         {!(message.role === 'assistant' && message.artifact?.kind === 'text') && (
                            <div>{message.content}</div>
                         )}
                         {message.artifact && (
-                           <section className={styles.artifact}>
+                           <section className='ai-chat-artifact'>
                               <h3>
                                  {message.artifact.kind === 'diagram' ? '圖表草稿' : '文字草稿'}
                               </h3>
@@ -465,17 +464,17 @@ export const AiChat = ({ documentId }: { documentId: string }) => {
                      </article>
                   ))}
                   {pending && (
-                     <p className={styles.notice} role='status'>
+                     <p className='ai-chat-notice' role='status'>
                         正在生成，圖表完成前會先驗證…
                      </p>
                   )}
                   {error && (
-                     <p className={styles.error} role='alert'>
+                     <p className='ai-chat-error' role='alert'>
                         {error}
                      </p>
                   )}
                </div>
-               <form className={styles.composer} onSubmit={send}>
+               <form className='ai-chat-composer' onSubmit={send}>
                   <textarea
                      value={input}
                      onChange={(event) => setInput(event.target.value)}
@@ -483,7 +482,7 @@ export const AiChat = ({ documentId }: { documentId: string }) => {
                      placeholder='用繁體中文描述你想建立或修改的內容'
                      aria-label='AI 訊息'
                   />
-                  <div className={styles.controls}>
+                  <div className='ai-chat-controls'>
                      <select
                         value={mode}
                         onChange={(event) => setMode(event.target.value as Mode)}
