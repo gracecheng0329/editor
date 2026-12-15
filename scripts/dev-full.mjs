@@ -31,7 +31,7 @@ const shutdown = (code) => {
 process.on('SIGINT', () => shutdown(0))
 process.on('SIGTERM', () => shutdown(0))
 syncWorker.on('exit', (code) => {
-   if (!next) shutdown(code ?? 1)
+   shutdown(code ?? 1)
 })
 
 const waitForHealth = async (url, timeoutMs) => {
