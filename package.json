@@ -4,6 +4,7 @@
    "private": true,
    "scripts": {
       "dev": "next dev",
+      "dev:full": "node scripts/dev-full.mjs",
       "build": "next build",
       "start": "next start",
       "lint": "biome lint . --error-on-warnings",

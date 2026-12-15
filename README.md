@@ -111,6 +111,18 @@ pnpm dev --hostname 127.0.0.1
 
 本機 GitHub OAuth App 的 callback 是 `http://127.0.0.1:54321/auth/v1/callback`；Supabase 允許返回的產品 callback 則是 `http://127.0.0.1:3000/auth/callback`，兩者需分別設定。
 
+#### 畫布同步（需要測試正式文件畫布時才需要）
+
+`pnpm dev` 本身只處理登入與文件 CRUD；正式文件畫布（`/documents/[id]`）的即時同步需要另一個獨立的 Durable Object worker。**本機與正式站的 worker／Supabase 必須成對使用，不能混用**：`sync/worker.ts` 用收到的 token 去打它自己 binding 的那個 Supabase 驗證身分，本機發的 token 拿去給正式站的 worker（綁正式 Supabase）驗證一定失敗，反過來也一樣。
+
+本機請用 `pnpm dev:full`，它會先起本機 Durable Object worker（`node scripts/sync-worker.mjs`，固定 port `8789`／`8790`，自動產生測試用簽章金鑰並讀本機 `credentials.json`），等它健康後再啟動 `next dev --hostname 127.0.0.1`：
+
+```sh
+pnpm dev:full
+```
+
+`.env.local` 的 `NEXT_PUBLIC_SYNC_URL` 預設應指向這個本機 worker（`http://127.0.0.1:8789`），見下節。只有刻意要驗證「正式站 worker 設定本身」時才改指向已部署的 worker，且那種情況下也必須同時用正式 Supabase 身分登入，不能用本機測試帳號。`pnpm dev:full` 跟 `playwright.s1/s2/s4*.config.ts` 共用同一組 worker port，不能同時跑。
+
 服務狀態與停止指令：
 
 ```sh
@@ -127,6 +139,8 @@ node scripts/local-supabase.mjs stop
 ```dotenv
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
 NEXT_PUBLIC_SUPABASE_ANON_KEY=<本機 app.env 中的公開 anon key>
+NEXT_PUBLIC_SYNC_URL=http://127.0.0.1:8789
+SUPABASE_JWT_SECRET=<本機 app.env 中的 jwtSecret>
 CF_AI_ACCOUNT_ID=<Cloudflare account ID>
 CF_AI_API_TOKEN=<Cloudflare API token with Workers AI permission>
 # Optional; defaults to @cf/meta/llama-3.3-70b-instruct-fp8-fast
@@ -137,6 +151,8 @@ CF_AI_MODEL=@cf/meta/llama-3.3-70b-instruct-fp8-fast
 | --- | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | 登入與產品文件功能 | 本機 API URL，或託管 Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | 登入與產品文件功能 | 對應專案的公開 anon／publishable key；不可填 service-role key |
+| `SUPABASE_JWT_SECRET` | 留言即時通知 | 伺服器端用來簽發留言 Realtime 訂閱票證（`/comments/ticket`）；缺少時該端點固定回 503，留言仍可讀寫但即時通知失效，需靠重新整理補讀。本機值等於 `local-supabase.mjs up`產生的 `.local-supabase/app.env` 裡的 `SUPABASE_JWT_SECRET`，與對應 Supabase 專案的 JWT secret 一致，不可外流 |
+| `NEXT_PUBLIC_SYNC_URL` | 正式文件畫布的即時同步 | 建置時直接寫入前端 bundle 的 Durable Object worker 位址；**必須跟 `NEXT_PUBLIC_SUPABASE_URL` 同一邊**（本機對本機 `pnpm dev:full`、正式對正式部署的 worker），混用會讓畫布連線的身分驗證失敗。缺少時整個正式文件畫布顯示「畫布同步服務尚未設定」，其他功能不受影響 |
 | `CF_AI_ACCOUNT_ID`、`CF_AI_API_TOKEN` | 啟用文件 AI 助理 | Cloudflare Workers AI 帳號 ID 與伺服器端 token；只放在 server-side `.env.local` 或部署平台的 server-only 環境變數，不得加 `NEXT_PUBLIC_`。未設定時，其他功能照常運作，AI API 會拒絕生成 |
 | `CF_AI_MODEL` | 更換 Workers AI 模型 | 可選；預設 `@cf/meta/llama-3.3-70b-instruct-fp8-fast`，由伺服器端讀取 |
 | `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET` | 本機真實 GitHub OAuth | 只放 `.local-supabase/github-oauth.env`，由啟動腳本交給 GoTrue；不放前端變數 |
