@@ -122,22 +122,11 @@ export const AiChat = ({ documentId }: { documentId: string }) => {
          if (historyAbort.current === controller) historyAbort.current = null
       }
    }, [documentId, open])
-   const clear = async () => {
-      if (!confirm('要清除這份文件的 AI 對話嗎？此動作無法復原。')) return
-      const requestEpoch = ++epoch.current
-      abort.current?.abort()
-      abort.current = null
-      setPending(false)
-      const response = await fetch(endpoint(documentId), { method: 'DELETE' })
-      if (epoch.current !== requestEpoch) return
-      if (!response.ok) {
-         setError('無法清除對話。')
-         return
-      }
-      setMessages([])
-      setError('')
-   }
-   const markInserted = async (targetDocumentId: string, artifactId: string, requestEpoch: number) => {
+   const markInserted = async (
+      targetDocumentId: string,
+      artifactId: string,
+      requestEpoch: number,
+   ) => {
       const response = await fetch(endpoint(targetDocumentId), {
          method: 'PATCH',
          headers: { 'Content-Type': 'application/json' },
@@ -148,7 +137,10 @@ export const AiChat = ({ documentId }: { documentId: string }) => {
       setMessages((items) =>
          items.map((message) =>
             message.artifact?.id === artifactId
-               ? { ...message, artifact: { ...message.artifact, status: 'inserted', needsSync: false } }
+               ? {
+                    ...message,
+                    artifact: { ...message.artifact, status: 'inserted', needsSync: false },
+                 }
                : message,
          ),
       )
@@ -168,7 +160,10 @@ export const AiChat = ({ documentId }: { documentId: string }) => {
             setMessages((items) =>
                items.map((message) =>
                   message.artifact?.id === artifact.id
-                     ? { ...message, artifact: { ...message.artifact, status: 'inserted', needsSync: true } }
+                     ? {
+                          ...message,
+                          artifact: { ...message.artifact, status: 'inserted', needsSync: true },
+                       }
                      : message,
                ),
             )
@@ -178,8 +173,13 @@ export const AiChat = ({ documentId }: { documentId: string }) => {
             setMessages((items) =>
                items.map((message) =>
                   message.artifact?.id === artifact.id &&
-                  editor.getCurrentPageShapes().some((shape) => shape.meta.aiArtifactId === artifact.id)
-                     ? { ...message, artifact: { ...message.artifact, status: 'inserted', needsSync: true } }
+                  editor
+                     .getCurrentPageShapes()
+                     .some((shape) => shape.meta.aiArtifactId === artifact.id)
+                     ? {
+                          ...message,
+                          artifact: { ...message.artifact, status: 'inserted', needsSync: true },
+                       }
                      : message,
                ),
             )
@@ -389,34 +389,49 @@ export const AiChat = ({ documentId }: { documentId: string }) => {
          )}
          {open && (
             <aside
-               className='ai-chat-panel'
+               className='ai-chat-panel floating-surface'
                aria-label='AI 助理'
                onPointerDown={(event) => event.stopPropagation()}
             >
-               <header className='ai-chat-head'>
+               <header className='panel-header'>
                   <h2>
                      <Bot size={18} /> AI 助理
                   </h2>
-                     <span>
-                     <button type='button' onClick={() => void clear()} aria-label='清除 AI 對話'>
-                        清除
-                     </button>
-                     <button
-                        type='button'
-                        onClick={() => {
-                           setOpen(false)
-                           setTimeout(() => launcher.current?.focus(), 0)
-                        }}
-                        aria-label='關閉 AI 助理'
-                     >
-                        <X />
-                     </button>
-                  </span>
+                  <button
+                     type='button'
+                     className='icon-button'
+                     onClick={() => {
+                        setOpen(false)
+                        setTimeout(() => launcher.current?.focus(), 0)
+                     }}
+                     aria-label='關閉 AI 助理'
+                  >
+                     <X size={18} />
+                  </button>
                </header>
-               <p className='ai-chat-notice'>
-                  訊息與你選擇附上的畫布摘錄會送至 Cloudflare Workers AI。免費額度由帳號共用；每日預留上限是估算值，付費方案或其他工作負載用完免費額度時仍可能產生費用。
-               </p>
+
                <div className='ai-chat-messages'>
+                  {messages.length === 0 && !pending && (
+                     <div className='ai-chat-empty'>
+                        <Sparkles size={28} />
+                        <p>描述你想在畫布上建立的架構，我可以直接畫出來，或整理成一段文字。</p>
+                        <div className='ai-chat-suggestions'>
+                           {[
+                              '畫一個簡單的三層式網頁服務架構',
+                              '幫這個功能整理一張流程圖',
+                              '用文字總結目前畫布上的架構',
+                           ].map((suggestion) => (
+                              <button
+                                 type='button'
+                                 key={suggestion}
+                                 onClick={() => setInput(suggestion)}
+                              >
+                                 {suggestion}
+                              </button>
+                           ))}
+                        </div>
+                     </div>
+                  )}
                   {messages.map((message) => (
                      <article
                         key={message.id}
@@ -448,7 +463,10 @@ export const AiChat = ({ documentId }: { documentId: string }) => {
                               )}
                               <button
                                  type='button'
-                                 disabled={message.artifact.status === 'inserted' && !message.artifact.needsSync}
+                                 disabled={
+                                    message.artifact.status === 'inserted' &&
+                                    !message.artifact.needsSync
+                                 }
                                  onClick={() => {
                                     if (message.artifact) void insert(message.artifact)
                                  }}
@@ -483,42 +501,59 @@ export const AiChat = ({ documentId }: { documentId: string }) => {
                      aria-label='AI 訊息'
                   />
                   <div className='ai-chat-controls'>
-                     <select
-                        value={mode}
-                        onChange={(event) => setMode(event.target.value as Mode)}
-                        aria-label='AI 模式'
-                     >
-                        <option value='auto'>自動</option>
-                        <option value='architecture'>架構圖</option>
-                        <option value='flowchart'>流程圖</option>
-                        <option value='text'>文字</option>
-                     </select>
-                     <select
-                        value={language}
-                        onChange={(event) => setLanguage(event.target.value)}
-                        aria-label='回覆語言'
-                     >
-                        {languages.map((option) => (
-                           <option key={option.value} value={option.value}>
-                              {option.label}
-                           </option>
-                        ))}
-                     </select>
-                     <select
-                        value={attach}
-                        onChange={(event) => setAttach(event.target.value as typeof attach)}
-                        aria-label='畫布附件'
-                     >
-                        <option value='none'>不附畫布</option>
-                        <option value='selection'>附選取內容</option>
-                        <option value='page'>附目前頁面</option>
-                     </select>
+                     <label className='ai-chat-field'>
+                        <span>模式</span>
+                        <select
+                           value={mode}
+                           onChange={(event) => setMode(event.target.value as Mode)}
+                           aria-label='AI 模式'
+                        >
+                           <option value='auto'>自動</option>
+                           <option value='architecture'>架構圖</option>
+                           <option value='flowchart'>流程圖</option>
+                           <option value='text'>文字</option>
+                        </select>
+                     </label>
+                     <label className='ai-chat-field'>
+                        <span>語言</span>
+                        <select
+                           value={language}
+                           onChange={(event) => setLanguage(event.target.value)}
+                           aria-label='回覆語言'
+                        >
+                           {languages.map((option) => (
+                              <option key={option.value} value={option.value}>
+                                 {option.label}
+                              </option>
+                           ))}
+                        </select>
+                     </label>
+                     <label className='ai-chat-field'>
+                        <span>附件</span>
+                        <select
+                           value={attach}
+                           onChange={(event) => setAttach(event.target.value as typeof attach)}
+                           aria-label='畫布附件'
+                        >
+                           <option value='none'>不附畫布</option>
+                           <option value='selection'>附選取內容</option>
+                           <option value='page'>附目前頁面</option>
+                        </select>
+                     </label>
                      {pending && (
-                        <button type='button' onClick={() => abort.current?.abort()}>
+                        <button
+                           type='button'
+                           className='secondary-button'
+                           onClick={() => abort.current?.abort()}
+                        >
                            停止
                         </button>
                      )}
-                     <button type='submit' disabled={pending || !input.trim()}>
+                     <button
+                        type='submit'
+                        className='primary-button'
+                        disabled={pending || !input.trim()}
+                     >
                         送出
                      </button>
                   </div>
