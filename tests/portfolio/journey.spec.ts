@@ -113,8 +113,11 @@ test('portfolio: create, share, invite, collaborate, reconnect, discuss, preview
       await Promise.all(sockets[1].splice(0).map((socket) => socket.close()))
       await expect(stale.getByLabel('保存狀態')).toHaveText('離線／待同步')
       await addNode(stale, 'Old generation draft')
-      owner.once('dialog', (dialog) => dialog.accept())
       await owner.getByRole('button', { name: '還原 Portfolio baseline', exact: true }).click()
+      await owner
+         .getByRole('dialog', { name: '還原版本' })
+         .getByRole('button', { name: '還原', exact: true })
+         .click()
       await expect(editor.getByLabel('畫布節點')).not.toContainText('After milestone')
       offline.delete(1)
       await contexts[2].setOffline(false)
