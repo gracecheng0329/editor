@@ -1768,8 +1768,7 @@ kbd {
    letter-spacing: 0.16em;
    font-weight: 700;
 }
-/* biome-ignore lint/style/noDescendingSpecificity: Component-scoped selectors intentionally retain their cascade order. */
-.primary-button {
+.hero .primary-button {
    display: inline-block;
    background: #1e6e54;
    color: white;
@@ -1779,7 +1778,7 @@ kbd {
    text-decoration: none;
    cursor: pointer;
 }
-.primary-button:disabled {
+.hero .primary-button:disabled {
    opacity: 0.6;
 }
 .text-link {
@@ -2078,7 +2077,7 @@ kbd {
    height: 52px;
    border: 0;
    border-radius: 50%;
-   color: #6941c6;
+   color: var(--purple);
    background: transparent;
    cursor: grab;
    touch-action: none;
@@ -2100,34 +2099,57 @@ kbd {
    width: min(400px, calc(100vw - 24px));
    flex-direction: column;
    overflow: hidden;
-   border: 1px solid #e4def1;
-   border-radius: 16px;
-   background: #fff;
    box-shadow: 0 12px 40px #30204a2b;
    color: #292334;
    pointer-events: auto;
-}
-.ai-chat-head {
-   display: flex;
-   align-items: center;
-   justify-content: space-between;
-   padding: 15px 16px 12px;
-   border-bottom: 1px solid #ece8f2;
-}
-.ai-chat-head h2 {
-   margin: 0;
-   font-size: 16px;
-}
-.ai-chat-head button {
-   border: 0;
-   background: transparent;
-   font-size: 21px;
-   cursor: pointer;
 }
 .ai-chat-messages {
    flex: 1;
    overflow: auto;
    padding: 14px;
+}
+.ai-chat-empty {
+   display: flex;
+   flex-direction: column;
+   align-items: center;
+   gap: 10px;
+   padding: 32px 16px;
+   text-align: center;
+   color: #c0afd1;
+}
+.ai-chat-empty p {
+   margin: 0;
+   color: #847c92;
+   font-size: 13px;
+   max-width: 28em;
+}
+.ai-chat-suggestions {
+   display: flex;
+   flex-direction: column;
+   gap: 8px;
+   width: 100%;
+   max-width: 28em;
+}
+.ai-chat-suggestions button {
+   border: 1px solid #ded5f2;
+   border-radius: 10px;
+   padding: 8px 12px;
+   background: #fbfaff;
+   color: #292334;
+   font: inherit;
+   font-size: 13px;
+   text-align: left;
+   cursor: pointer;
+}
+.ai-chat-suggestions button:hover {
+   background: #f1ecfd;
+}
+.ai-chat-field {
+   display: flex;
+   flex-direction: column;
+   gap: 2px;
+   font-size: 11px;
+   color: #847c92;
 }
 .ai-chat-message {
    margin: 0 0 12px;
@@ -2172,9 +2194,10 @@ kbd {
    width: 100%;
    min-height: 74px;
    resize: vertical;
-   border: 1px solid #cfc8da;
+   border: 1px solid #eee7f5;
    border-radius: 8px;
    padding: 8px;
+   background: #fdfbff;
    font: inherit;
 }
 .ai-chat-controls {
@@ -2185,7 +2208,6 @@ kbd {
    flex-wrap: wrap;
 }
 .ai-chat-controls select,
-.ai-chat-controls button,
 .ai-chat-artifact button {
    border: 1px solid #cfc8da;
    border-radius: 7px;
@@ -2195,11 +2217,14 @@ kbd {
    font: inherit;
    cursor: pointer;
 }
-.ai-chat-controls button[type="submit"] {
+.ai-chat-controls .primary-button,
+.ai-chat-controls .secondary-button {
+   min-height: 29px;
+   padding: 6px 10px;
+   font-size: 10px;
+}
+.ai-chat-controls .primary-button {
    margin-left: auto;
-   border-color: #6941c6;
-   background: #6941c6;
-   color: #fff;
 }
 .ai-chat-controls button:disabled,
 .ai-chat-artifact button:disabled {

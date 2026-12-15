@@ -1,6 +1,6 @@
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import { identity } from '@/lib/documents'
-import { userDisplayName } from '@/lib/user-display-name'
 
 export const instant = false
 
@@ -20,6 +20,9 @@ const HomePage = async ({ searchParams }: HomePageProps) => {
    } catch {
       isUnavailable = true
    }
+   if (user) {
+      redirect('/documents')
+   }
    return (
       <main className='product-page'>
          <nav className='product-nav'>
@@ -33,21 +36,14 @@ const HomePage = async ({ searchParams }: HomePageProps) => {
             <h1>把想法連成架構。</h1>
             <p>用一份白板整理系統設計，為團隊討論留下清楚的起點。</p>
             {isUnavailable && <p role='alert'>登入服務暫時無法使用，請稍後再試。</p>}
-            {!user && auth === 'failed' && (
+            {auth === 'failed' && (
                <div role='alert' className='notice'>
                   登入未完成，請再試一次。 <a href='/auth/login'>重新登入</a>
                </div>
             )}
-            {user ? (
-               <p>您好，{userDisplayName(user)}</p>
-            ) : (
-               <a className='primary-button' href='/auth/login'>
-                  使用 GitHub 登入
-               </a>
-            )}
-            <Link className='text-link' href='/documents'>
-               前往我的文件 →
-            </Link>
+            <a className='primary-button' href='/auth/login'>
+               使用 GitHub 登入
+            </a>
          </section>
          <section className='product-features'>
             <div>
