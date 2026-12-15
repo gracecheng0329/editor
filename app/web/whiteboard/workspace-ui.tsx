@@ -68,7 +68,7 @@ import {
    type NodeKind,
 } from './architecture-shape'
 import { INITIAL_SERVICE_ID } from './seed'
-import { ModalFrame } from './workspace-surfaces'
+import { ConfirmModal, ModalFrame } from './workspace-surfaces'
 
 type Message = {
    id: string
@@ -292,16 +292,17 @@ const WorkspaceChromeContent = ({
    const [loadingMilestone, setLoadingMilestone] = useState('')
    const [milestoneLoadError, setMilestoneLoadError] = useState('')
    const [restoringVersionId, setRestoringVersionId] = useState('')
+   const [restoreTarget, setRestoreTarget] = useState<Milestone | null>(null)
    const [notice, setNotice] = useState('')
    const [isFileMenu, setIsFileMenu] = useState(false)
    useEffect(() => {
-      if (!remote?.isSharing && !modal && !preview) return
+      if (!remote?.isSharing && !modal && !preview && !restoreTarget) return
       const menuId = 'archly-workspace-dialog'
       editor.menus.addOpenMenu(menuId)
       return () => {
          editor.menus.deleteOpenMenu(menuId)
       }
-   }, [editor, remote?.isSharing, modal, preview])
+   }, [editor, remote?.isSharing, modal, preview, restoreTarget])
    const currentTool = editor.getCurrentToolId()
    const selected = editor.getSelectedShapes()
    const selectedNode =
@@ -368,6 +369,7 @@ const WorkspaceChromeContent = ({
          if (
             modal ||
             preview ||
+            restoreTarget ||
             editor.getEditingShapeId() ||
             target?.isContentEditable ||
             target?.closest('input, textarea, select, [role="dialog"]')
@@ -419,7 +421,7 @@ const WorkspaceChromeContent = ({
       }
       window.addEventListener('keydown', onKey)
       return () => window.removeEventListener('keydown', onKey)
-   }, [editor, modal, preview, remote])
+   }, [editor, modal, preview, restoreTarget, remote])
    const addNode = (kind: NodeKind) => {
       const definition = NODE_KINDS[kind]
       const center = editor.getViewportPageBounds().center
@@ -494,12 +496,6 @@ const WorkspaceChromeContent = ({
    }
    const restoreMilestone = async (milestone: Milestone) => {
       if (!remote?.restoreVersion || !remote.canRestore) return
-      const accepted = window.confirm(
-         '還原「' +
-            milestone.name +
-            '」將以此版本取代目前畫布。系統會先保存還原前快照，協作者會切換至新畫布。要繼續嗎？',
-      )
-      if (!accepted) return
       setRestoringVersionId(milestone.id)
       setMilestoneLoadError('')
       try {
@@ -1000,7 +996,7 @@ const WorkspaceChromeContent = ({
                                        disabled={Boolean(
                                           restoringVersionId || remote.restorePending,
                                        )}
-                                       onClick={() => void restoreMilestone(milestone)}
+                                       onClick={() => setRestoreTarget(milestone)}
                                     >
                                        {restoringVersionId === milestone.id || remote.restorePending
                                           ? '還原中…'
@@ -1504,6 +1500,22 @@ const WorkspaceChromeContent = ({
                   </button>
                </div>
             </ModalFrame>
+         )}
+         {restoreTarget && (
+            <ConfirmModal
+               title='還原版本'
+               message={
+                  '還原「' +
+                     restoreTarget.name +
+                     '」將以此版本取代目前畫布。系統會先保存還原前快照，協作者會切換至新畫布。要繼續嗎？'
+               }
+               confirmLabel='還原'
+               onCancel={() => setRestoreTarget(null)}
+               onConfirm={() => {
+                  void restoreMilestone(restoreTarget)
+                  setRestoreTarget(null)
+               }}
+            />
          )}
       </div>
    )

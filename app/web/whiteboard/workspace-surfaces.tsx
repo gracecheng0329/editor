@@ -10,6 +10,38 @@ type ModalFrameProps = {
    wide?: boolean
 }
 
+type ConfirmModalProps = {
+   title: string
+   message: ReactNode
+   confirmLabel: string
+   onConfirm: () => void
+   onCancel: () => void
+}
+
+export const ConfirmModal = ({
+   title,
+   message,
+   confirmLabel,
+   onConfirm,
+   onCancel,
+}: ConfirmModalProps) => {
+   return (
+      <ModalFrame title={title} onClose={onCancel}>
+         <div className='help-content'>
+            <p className='modal-description'>{message}</p>
+            <div className='preview-footer'>
+               <button type='button' className='secondary-button' onClick={onCancel}>
+                  取消
+               </button>
+               <button type='button' className='primary-button' onClick={onConfirm}>
+                  {confirmLabel}
+               </button>
+            </div>
+         </div>
+      </ModalFrame>
+   )
+}
+
 export const ModalFrame = ({ title, onClose, children, wide = false }: ModalFrameProps) => {
    const closeRef = useRef<HTMLButtonElement>(null)
    useEffect(() => {

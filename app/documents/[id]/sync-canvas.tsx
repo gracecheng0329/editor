@@ -29,7 +29,7 @@ import {
    architectureShapeUtils,
 } from '@/app/web/whiteboard/architecture-shape'
 import 'tldraw/tldraw.css'
-import { ModalFrame } from '@/app/web/whiteboard/workspace-surfaces'
+import { ConfirmModal, ModalFrame } from '@/app/web/whiteboard/workspace-surfaces'
 import { SyncedWorkspaceUi, WorkspaceUnavailable } from '@/app/web/whiteboard/workspace-ui'
 import { AiChat } from './ai-chat'
 import { syncedBindingUtils } from './arrow-binding'
@@ -680,6 +680,7 @@ const ViewerCanvasControls = ({
    const [selectedVersion, setSelectedVersion] = useState<MilestoneResponse | null>(null)
    const [historyError, setHistoryError] = useState('')
    const [isLoadingVersion, setIsLoadingVersion] = useState(false)
+   const [isDiscardConfirmOpen, setIsDiscardConfirmOpen] = useState(false)
    const loadVersions = useCallback(async () => {
       const response = await fetch(
          `${process.env.NEXT_PUBLIC_SYNC_URL}/documents/${encodeURIComponent(documentId)}/versions`,
@@ -854,18 +855,20 @@ const ViewerCanvasControls = ({
                <button
                   type='button'
                   className='secondary-button'
-                  onClick={() => {
-                     if (
-                        window.confirm(
-                           '重新載入會捨棄此頁尚未同步的修改。若要保留，請先下載待同步內容。要捨棄並重新載入嗎？',
-                        )
-                     )
-                        window.location.reload()
-                  }}
+                  onClick={() => setIsDiscardConfirmOpen(true)}
                >
                   捨棄待同步內容並重新載入
                </button>
             </section>
+         )}
+         {isDiscardConfirmOpen && (
+            <ConfirmModal
+               title='捨棄並重新載入'
+               message='重新載入會捨棄此頁尚未同步的修改。若要保留，請先下載待同步內容。要捨棄並重新載入嗎？'
+               confirmLabel='捨棄並重新載入'
+               onCancel={() => setIsDiscardConfirmOpen(false)}
+               onConfirm={() => window.location.reload()}
+            />
          )}
          <ul className='viewer-object-list floating-surface' aria-label='畫布節點'>
             {nodes.map((node) => (
