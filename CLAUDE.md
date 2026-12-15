@@ -1,7 +1,3 @@
-# CLAUDE.md
-
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-
 ## Project
 
 Archly ("多人協作架構白板") is a collaborative system-architecture whiteboard: Next.js App Router + tldraw canvas, with Cloudflare Durable Objects as the canvas sync authority and Supabase (Auth/Postgres/Realtime) as the product-data authority. Full product context lives in `README.md` (setup, env vars, test suites) and `CONTEXT.md` (goals, scope, delivery slices S1–S5). Domain vocabulary is defined in `GLOSSARY.md` — use its terms (Document/Canvas/Object/Node/Connection/Owner/Editor/Viewer/Share Link/Thread/Version Snapshot/Milestone/Canvas Generation/Pending Changes) verbatim in code, tests, and discussion; don't drift to synonyms the glossary avoids.
