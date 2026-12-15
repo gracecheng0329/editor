@@ -1768,8 +1768,7 @@ kbd {
    letter-spacing: 0.16em;
    font-weight: 700;
 }
-/* biome-ignore lint/style/noDescendingSpecificity: Component-scoped selectors intentionally retain their cascade order. */
-.primary-button {
+.hero .primary-button {
    display: inline-block;
    background: #1e6e54;
    color: white;
@@ -1779,7 +1778,7 @@ kbd {
    text-decoration: none;
    cursor: pointer;
 }
-.primary-button:disabled {
+.hero .primary-button:disabled {
    opacity: 0.6;
 }
 .text-link {

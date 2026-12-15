@@ -39,6 +39,7 @@ import {
    Undo2,
    Users,
    X,
+   FileText,
 } from 'lucide-react'
 import Link from 'next/link'
 import {
@@ -581,13 +582,10 @@ const WorkspaceChromeContent = ({
             <div className='file-menu floating-surface'>
                <span className='eyebrow'>你的工作空間</span>
                {remote && (
-                  <>
-                     <Link href='/documents'>← 我的文件</Link>
-                     <form action='/auth/logout' method='post' className='account-actions'>
-                        <span>{remote.userName}</span>
-                        <button type='submit'>登出</button>
-                     </form>
-                  </>
+                  <Link href='/documents'>
+                     <FileText size={16} />
+                     我的文件
+                  </Link>
                )}
                <button
                   type='button'
@@ -661,7 +659,7 @@ const WorkspaceChromeContent = ({
                   你
                </button>
             )}
-            {remote && (
+            {/* {remote && (
                <IconButton
                   icon={SlidersHorizontal}
                   label='物件與連線'
@@ -671,7 +669,7 @@ const WorkspaceChromeContent = ({
                      setPanel(null)
                   }}
                />
-            )}
+            )} */}
             {remote?.comments ?? (
                <IconButton
                   icon={MessageCircle}
@@ -699,7 +697,6 @@ const WorkspaceChromeContent = ({
             >
                <Users size={16} />
                分享
-               <ChevronDown size={13} />
             </button>
          </div>
 
