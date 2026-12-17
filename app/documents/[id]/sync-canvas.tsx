@@ -1130,7 +1130,9 @@ const ConnectedCanvas = ({
             className='whiteboard-app document-workspace'
             aria-label={viewer ? '分享畫布' : '文件畫布'}
          >
-            <p role='status'>正在連接同步服務…</p>
+            <div className='board-loading'>
+               <p role='status'>載入中…</p>
+            </div>
          </section>
       )
    return (
@@ -1234,7 +1236,7 @@ const SyncCanvas = ({ documentId, workspace }: SyncCanvasProps) => {
    if (!session)
       return (
          <WorkspaceUnavailable {...workspace}>
-            <p role='status'>正在連接同步服務…</p>
+            <p role='status'>載入中…</p>
          </WorkspaceUnavailable>
       )
    return (
