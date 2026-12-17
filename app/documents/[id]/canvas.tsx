@@ -5,7 +5,13 @@ import type { DocumentWorkspace } from './sync-canvas'
 
 const SyncCanvas = dynamic(() => import('./sync-canvas'), {
    ssr: false,
-   loading: () => <p>正在連接同步服務…</p>,
+   loading: () => (
+      <section className='whiteboard-app document-workspace'>
+         <div className='board-loading'>
+            <p role='status'>載入中…</p>
+         </div>
+      </section>
+   ),
 })
 type DocumentCanvasProps = { id: string; workspace: DocumentWorkspace }
 
