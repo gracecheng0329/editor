@@ -1,16 +1,14 @@
 import { NextResponse } from 'next/server'
-import { documentCommentAccess, safeShareToken, validMentionIds } from '@/lib/document-comments'
+import {
+   documentCommentAccess,
+   rpcFailure,
+   safeShareToken,
+   validMentionIds,
+} from '@/lib/document-comments'
 import { fail } from '@/lib/documents'
 import { readJsonObject, validOrigin } from '@/lib/http'
 import { uuid } from '@/lib/sharing'
 
-const rpcFailure = (error: { code?: string }) => {
-   if (error.code === 'P0002') return fail('NOT_FOUND', 404)
-   if (error.code === '42501') return fail('FORBIDDEN', 403)
-   if (['22023', '22P02', '23502', '23514'].includes(error.code ?? ''))
-      return fail('VALIDATION_FAILED', 422)
-   return fail('SERVICE_UNAVAILABLE', 503)
-}
 export const POST = async (
    request: Request,
    {
