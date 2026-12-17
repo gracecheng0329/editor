@@ -4,6 +4,7 @@ import {
    type SupabaseClient,
    type User,
 } from '@supabase/supabase-js'
+import { fail } from '@/lib/documents'
 import { uuid } from '@/lib/sharing'
 import { createClient as createCookieClient } from '@/lib/supabase/server'
 export type CommentRole = 'owner' | 'editor' | 'viewer'
@@ -114,6 +115,17 @@ export const documentCommentAccess = async (
    const sessionClaim = jwtClaims(accessToken).session_id
    const sessionId = typeof sessionClaim === 'string' ? sessionClaim : null
    return { client, user, accessToken, sessionId, sessionActive, role, shareToken }
+}
+export const rpcFailure = (error: { code?: string }) => {
+   if (error.code === 'P0002') return fail('NOT_FOUND', 404)
+   if (error.code === '42501') return fail('FORBIDDEN', 403)
+   if (['22023', '22P02', '23502', '23514'].includes(error.code ?? ''))
+      return fail('VALIDATION_FAILED', 422)
+   return fail('SERVICE_UNAVAILABLE', 503)
+}
+export const noAccess = (access: CommentAccess, shareToken: string | null) => {
+   if (!access.user && !shareToken) return fail('UNAUTHENTICATED', 401)
+   return fail('FORBIDDEN', 403)
 }
 export const validCommentAnchor = (value: unknown) => {
    if (!value || typeof value !== 'object') return null

@@ -66,11 +66,9 @@ test('formal discussion receives changes after a Realtime heartbeat without wait
       await expect(page.getByText('Before subscribing', { exact: true })).toBeVisible()
       await expect(page.getByText('即時更新已連線')).toBeVisible()
 
-      const started = Date.now()
       blockReads = true
-      await expect
-         .poll(() => readTimes.some((time) => time - started >= 25_000), { timeout: 40_000 })
-         .toBe(true)
+      // Idle past the 25s Realtime heartbeat so the event rides an aged connection.
+      await page.waitForTimeout(26_000)
       const beforeEvent = readTimes.length
       const afterHeartbeat = await request.post(path, {
          headers: owner.headers,

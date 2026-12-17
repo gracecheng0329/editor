@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import {
    documentCommentAccess,
+   noAccess,
+   rpcFailure,
    safeShareToken,
    validAnchorUpdates,
    validCommentAnchor,
@@ -10,20 +12,6 @@ import { fail } from '@/lib/documents'
 import { readJsonObject, validOrigin } from '@/lib/http'
 import { uuid } from '@/lib/sharing'
 
-const rpcFailure = (error: { code?: string }) => {
-   if (error.code === 'P0002') return fail('NOT_FOUND', 404)
-   if (error.code === '42501') return fail('FORBIDDEN', 403)
-   if (['22023', '22P02', '23502', '23514'].includes(error.code ?? ''))
-      return fail('VALIDATION_FAILED', 422)
-   return fail('SERVICE_UNAVAILABLE', 503)
-}
-const noAccess = (
-   access: Awaited<ReturnType<typeof documentCommentAccess>>,
-   shareToken: string | null,
-) => {
-   if (!access.user && !shareToken) return fail('UNAUTHENTICATED', 401)
-   return fail('FORBIDDEN', 403)
-}
 export const GET = async (
    request: Request,
    {
