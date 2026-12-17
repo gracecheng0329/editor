@@ -72,6 +72,10 @@ type MilestoneResponse = {
       schema: unknown
    }
 }
+const isVersionsChangedMessage = (data: unknown) =>
+   typeof data === 'object' &&
+   data !== null &&
+   (data as { type?: unknown }).type === 'versions_changed'
 type RetainedContent = {
    documentId: string
    reason: 'access' | 'generation'
@@ -89,6 +93,7 @@ type CanvasControlsProps = {
    generationNotice: string
    roomURL: string
    accessToken: MutableRefObject<string>
+   versionsChangedCount: number
 }
 
 const CanvasControls = ({
@@ -102,6 +107,7 @@ const CanvasControls = ({
    workspace,
    roomURL,
    accessToken,
+   versionsChangedCount,
 }: CanvasControlsProps) => {
    const editor = useEditor()
    const canvasRecords = useValue('canvas document', () => editor.store.serialize('document'), [
@@ -220,15 +226,16 @@ const CanvasControls = ({
       })
       return () => controller.abort()
    }, [connectionStatus, refreshMilestones])
+   // Each server versions_changed push supersedes any refresh still in flight.
    useEffect(() => {
-      if (connectionStatus !== 'online') return
-      const timer = setInterval(() => {
-         void refreshMilestones().catch((error: unknown) =>
-            setMilestoneError(error instanceof Error ? error.message : '無法載入歷史版本'),
-         )
-      }, 5000)
-      return () => clearInterval(timer)
-   }, [connectionStatus, refreshMilestones])
+      if (versionsChangedCount === 0) return
+      const controller = new AbortController()
+      void refreshMilestones(controller.signal).catch((error: unknown) => {
+         if (!controller.signal.aborted)
+            setMilestoneError(error instanceof Error ? error.message : '無法載入歷史版本')
+      })
+      return () => controller.abort()
+   }, [versionsChangedCount, refreshMilestones])
    const createMilestone = useCallback(
       async (name: string) => {
          if (!confirmed) throw new Error('畫布尚未確認保存')
@@ -1115,7 +1122,17 @@ const ConnectedCanvas = ({
       },
       [roomURL],
    )
-   const store = useSync({ uri, assets, shapeUtils, bindingUtils: syncedBindingUtils, users })
+   const [versionsChangedCount, setVersionsChangedCount] = useState(0)
+   const store = useSync({
+      uri,
+      assets,
+      shapeUtils,
+      bindingUtils: syncedBindingUtils,
+      users,
+      onCustomMessageReceived: (data: unknown) => {
+         if (isVersionsChangedMessage(data)) setVersionsChangedCount((count) => count + 1)
+      },
+   })
    if (isAccessDenied && !retained) return <AccessDenied title={title} viewer={isReadOnly} />
    if (store.status !== 'synced-remote')
       return store.status === 'error' ? (
@@ -1175,6 +1192,7 @@ const ConnectedCanvas = ({
                      generationNotice={generationNotice}
                      roomURL={roomURL}
                      accessToken={token}
+                     versionsChangedCount={versionsChangedCount}
                   />
                )
             )}
