@@ -942,7 +942,7 @@ const ConnectedCanvas = ({
       }
    }, [identity])
    const token = useRef('')
-   const unusedInitialAccessToken = useRef(initialAccessToken)
+   const pendingInitialToken = useRef(initialAccessToken)
    const editorRef = useRef<Editor | null>(null)
    const generation = useRef<number | null>(null)
    const expectedGeneration = useRef<number | null>(null)
@@ -1061,9 +1061,9 @@ const ConnectedCanvas = ({
       if (viewer) return issueShareTicket()
       // The first connection reuses the token SyncCanvas just fetched; reconnects fetch a fresh
       // one because the Auth access token expires during long sessions.
-      if (unusedInitialAccessToken.current) {
-         token.current = unusedInitialAccessToken.current
-         unusedInitialAccessToken.current = undefined
+      if (pendingInitialToken.current) {
+         token.current = pendingInitialToken.current
+         pendingInitialToken.current = undefined
       } else {
          const response = await fetch(
             `/api/documents/${encodeURIComponent(documentId)}/sync-session`,
