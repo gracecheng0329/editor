@@ -3,6 +3,8 @@
 import { createClient } from '@supabase/supabase-js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CommentList } from './comment-types'
+const withTimeout = (signal: AbortSignal, ms: number) =>
+   AbortSignal.any([signal, AbortSignal.timeout(ms)])
 // Events are hints. Only serialized, authorized Postgres reads update the UI.
 export const useCommentStream = (documentId: string, shareToken: string) => {
    const [data, setData] = useState<CommentList | null>(null)
@@ -63,7 +65,7 @@ export const useCommentStream = (documentId: string, shareToken: string) => {
                   {
                      headers: shareToken ? { 'X-Document-Share-Token': shareToken } : undefined,
                      cache: 'no-store',
-                     signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
+                     signal: withTimeout(controller.signal, 10000),
                   },
                )
                if (disposed || denied) return
@@ -103,7 +105,7 @@ export const useCommentStream = (documentId: string, shareToken: string) => {
                {
                   headers: shareToken ? { 'X-Document-Share-Token': shareToken } : undefined,
                   cache: 'no-store',
-                  signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
+                  signal: withTimeout(controller.signal, 10000),
                },
             )
             if (disposed || denied) return
@@ -144,7 +146,7 @@ export const useCommentStream = (documentId: string, shareToken: string) => {
                   headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify({ shareToken: shareToken || null }),
                   cache: 'no-store',
-                  signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
+                  signal: withTimeout(controller.signal, 10000),
                },
             )
             if (disposed || denied) return
