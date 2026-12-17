@@ -878,13 +878,16 @@ export class CanvasRoom extends DurableObject<Env> {
             auto_due_at: number | null
          }>('SELECT covered_revision, auto_due_at FROM canvas_snapshot_schedule WHERE id = 1')
          .one()
-      if (documentClock > current.covered_revision && current.auto_due_at === null) {
+      const isNewlyPending =
+         documentClock > current.covered_revision && current.auto_due_at === null
+      if (isNewlyPending) {
          this.ctx.storage.sql.exec(
             'UPDATE canvas_snapshot_schedule SET auto_due_at = ? WHERE id = 1',
             Date.now() + automaticSnapshotDelayMs,
          )
       }
       await this.scheduleAlarm()
+      if (isNewlyPending) this.broadcastVersionsChanged()
    }
    private async reconcileAutoSnapshotSchedule() {
       const revision = this.sqlite.getSnapshot().documentClock ?? 0
@@ -932,6 +935,12 @@ export class CanvasRoom extends DurableObject<Env> {
       ].filter((value): value is number => value !== null)
       await this.ctx.storage.setAlarm(Math.min(...deadlines))
    }
+   private broadcastVersionsChanged() {
+      for (const session of this.room.getSessions()) {
+         if (session.isConnected)
+            this.room.sendCustomMessage(session.sessionId, { type: 'versions_changed' })
+      }
+   }
    private async serializeRestore<T>(operationId: string, work: () => Promise<T>): Promise<T> {
       const running = this.restoreFlight
       if (running) {
@@ -960,6 +969,7 @@ export class CanvasRoom extends DurableObject<Env> {
                   this.documentId,
                )
                await this.ctx.storage.sync()
+               this.broadcastVersionsChanged()
             } catch {}
             throw new Error('RESTORE_FAILED')
          }
@@ -1075,6 +1085,7 @@ export class CanvasRoom extends DurableObject<Env> {
          for (const id of ids)
             this.ctx.storage.sql.exec('DELETE FROM canvas_versions WHERE id = ?', id)
          await this.ctx.storage.sync()
+         this.broadcastVersionsChanged()
       } else {
          await this.pruneIndexedVersions([])
       }
@@ -1167,6 +1178,7 @@ export class CanvasRoom extends DurableObject<Env> {
             Date.now() + cleanupIntervalMs,
          )
          await this.ctx.storage.sync()
+         this.broadcastVersionsChanged()
       } finally {
          this.autoSnapshotRunning = false
       }
@@ -1189,6 +1201,7 @@ export class CanvasRoom extends DurableObject<Env> {
          Date.now(),
       )
       await this.ctx.storage.sync()
+      this.broadcastVersionsChanged()
    }
    private async automaticSnapshotStatus() {
       const state = this.ctx.storage.sql
@@ -1386,6 +1399,7 @@ export class CanvasRoom extends DurableObject<Env> {
                operationId,
             )
             await this.ctx.storage.sync()
+            this.broadcastVersionsChanged()
          } else {
             this.ctx.storage.sql.exec(
                "UPDATE canvas_restore_operations SET status = 'prepared' WHERE id = ?",
@@ -1901,6 +1915,7 @@ export class CanvasRoom extends DurableObject<Env> {
             JSON.stringify(snapshot),
          )
          await this.ctx.storage.sync()
+         this.broadcastVersionsChanged()
          return Response.json(
             {
                id: input.operationId,
