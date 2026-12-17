@@ -906,13 +906,15 @@ export class CanvasRoom extends DurableObject<Env> {
             this.generation,
          )
       }
-      if (revision > state.covered_revision && state.auto_due_at === null) {
+      const isNewlyPending = revision > state.covered_revision && state.auto_due_at === null
+      if (isNewlyPending) {
          this.ctx.storage.sql.exec(
             'UPDATE canvas_snapshot_schedule SET auto_due_at = ? WHERE id = 1',
             Date.now() + automaticSnapshotDelayMs,
          )
       }
       await this.scheduleAlarm()
+      if (isNewlyPending) this.broadcastVersionsChanged()
    }
    private async scheduleAlarm() {
       const state = this.ctx.storage.sql
@@ -1362,6 +1364,7 @@ export class CanvasRoom extends DurableObject<Env> {
             operationId,
          )
          await this.ctx.storage.sync()
+         this.broadcastVersionsChanged()
          return result
       }
       if (operation.status === 'failed') throw new Error('RESTORE_FAILED')
