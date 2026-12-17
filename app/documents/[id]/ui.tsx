@@ -83,7 +83,9 @@ export const DocumentShell = ({ id, userName }: DocumentShellProps) => {
    if (!document)
       return (
          <main className='product-page'>
-            <Link href='/documents'>← 我的文件</Link>
+            <Link href='/documents' prefetch={false}>
+               ← 我的文件
+            </Link>
             <section className='document-content'>
                {error ? (
                   <p role='alert'>

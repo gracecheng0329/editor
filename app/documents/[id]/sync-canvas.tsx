@@ -902,6 +902,7 @@ type ConnectedCanvasProps = {
    workspace: DocumentWorkspace | null
    documentId: string
    identity: Identity
+   initialAccessToken?: string
    onRetry: () => void
    shareToken: string
    viewerTitle: string
@@ -910,6 +911,7 @@ type ConnectedCanvasProps = {
 const ConnectedCanvas = ({
    documentId,
    identity,
+   initialAccessToken,
    onRetry,
    shareToken,
    viewerTitle,
@@ -940,6 +942,7 @@ const ConnectedCanvas = ({
       }
    }, [identity])
    const token = useRef('')
+   const unusedInitialAccessToken = useRef(initialAccessToken)
    const editorRef = useRef<Editor | null>(null)
    const generation = useRef<number | null>(null)
    const expectedGeneration = useRef<number | null>(null)
@@ -1056,20 +1059,27 @@ const ConnectedCanvas = ({
          return acceptTicket(issued, true)
       }
       if (viewer) return issueShareTicket()
-      const response = await fetch(
-         `/api/documents/${encodeURIComponent(documentId)}/sync-session`,
-         { cache: 'no-store' },
-      )
-      if (!response.ok) {
-         if ([401, 403, 404].includes(response.status)) {
-            if (pauseForRetainedChanges('access', generation.current)) return pause()
+      // The first connection reuses the token SyncCanvas just fetched; reconnects fetch a fresh
+      // one because the Auth access token expires during long sessions.
+      if (unusedInitialAccessToken.current) {
+         token.current = unusedInitialAccessToken.current
+         unusedInitialAccessToken.current = undefined
+      } else {
+         const response = await fetch(
+            `/api/documents/${encodeURIComponent(documentId)}/sync-session`,
+            { cache: 'no-store' },
+         )
+         if (!response.ok) {
+            if ([401, 403, 404].includes(response.status)) {
+               if (pauseForRetainedChanges('access', generation.current)) return pause()
+            }
+            if (shareToken && [401, 403, 404].includes(response.status)) return issueShareTicket()
+            if ([401, 403, 404].includes(response.status)) setIsAccessDenied(true)
+            throw new Error('無法取得文件存取資格')
          }
-         if (shareToken && [401, 403, 404].includes(response.status)) return issueShareTicket()
-         if ([401, 403, 404].includes(response.status)) setIsAccessDenied(true)
-         throw new Error('無法取得文件存取資格')
+         const session = await response.json()
+         token.current = session.accessToken
       }
-      const session = await response.json()
-      token.current = session.accessToken
       const issued = await fetch(`${roomURL}/session`, {
          method: 'POST',
          headers: { Authorization: `Bearer ${token.current}` },
@@ -1178,7 +1188,7 @@ type SyncCanvasProps = {
 
 const SyncCanvas = ({ documentId, workspace }: SyncCanvasProps) => {
    const [attempt, setAttempt] = useState(0)
-   const [identity, setIdentity] = useState<Identity | null>(null)
+   const [session, setSession] = useState<{ accessToken: string; user: Identity } | null>(null)
    const [isFailed, setIsFailed] = useState(false)
    const [shareToken, setShareToken] = useState('')
    // Changing attempt explicitly retries session acquisition after a failure.
@@ -1194,7 +1204,7 @@ const SyncCanvas = ({ documentId, workspace }: SyncCanvasProps) => {
             if (!response.ok) throw new Error()
             return response.json()
          })
-         .then((session) => setIdentity(session.user))
+         .then(setSession)
          .catch(() => {
             if (!controller.signal.aborted) setIsFailed(true)
          })
@@ -1221,7 +1231,7 @@ const SyncCanvas = ({ documentId, workspace }: SyncCanvasProps) => {
             </button>
          </WorkspaceUnavailable>
       )
-   if (!identity)
+   if (!session)
       return (
          <WorkspaceUnavailable {...workspace}>
             <p role='status'>正在連接同步服務…</p>
@@ -1231,11 +1241,15 @@ const SyncCanvas = ({ documentId, workspace }: SyncCanvasProps) => {
       <ConnectedCanvas
          key={attempt}
          workspace={workspace}
-         identity={identity}
+         identity={session.user}
+         initialAccessToken={session.accessToken}
          documentId={documentId}
          shareToken={shareToken}
          viewerTitle={workspace.title}
-         onRetry={() => setAttempt((value) => value + 1)}
+         onRetry={() => {
+            setSession(null)
+            setAttempt((value) => value + 1)
+         }}
       />
    )
 }
