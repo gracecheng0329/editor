@@ -135,9 +135,34 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
    useEffect(() => {
       if (!data?.canWrite) return
       const handleEvent = (info: TLEventInfo) => {
-         if (info.type !== 'pointer' || info.name !== 'pointer_down') return
-         if (info.target !== 'canvas' && info.target !== 'shape') return
-         if (editor.getCurrentToolId() !== 'select') return
+         if (info.type !== 'pointer') return
+         if (info.name === 'pointer_move') {
+            const prev = clickSequence.current
+            if (prev === null) return
+            // Mirrors ClickManager.handlePointerEvent's pointer_move case: cancel the
+            // in-progress click sequence once movement since the last pointer_down
+            // exceeds the (coarse-pointer-aware) drag-distance threshold.
+            const threshold = editor.getInstanceState().isCoarsePointer
+               ? editor.options.coarseDragDistanceSquared
+               : editor.options.dragDistanceSquared
+            const dist2 = (info.point.x - prev.x) ** 2 + (info.point.y - prev.y) ** 2
+            if (dist2 > threshold) clickSequence.current = null
+            return
+         }
+         if (info.name !== 'pointer_down') return
+         if (info.target !== 'canvas' && info.target !== 'shape') {
+            // A stray click on UI chrome (handle/selection/overlay) breaks any
+            // in-progress click-counting sequence instead of leaving stale state
+            // for the next click to be compared against.
+            clickSequence.current = null
+            return
+         }
+         if (editor.getCurrentToolId() !== 'select') {
+            // A click while another tool is active (e.g. the user switched to draw
+            // and back) must not resume a sequence counted before the tool switch.
+            clickSequence.current = null
+            return
+         }
          const now = Date.now()
          const prev = clickSequence.current
          let count = 1
@@ -286,7 +311,10 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
             className={`icon-button ${isOpen ? 'is-active' : ''}`}
             aria-label='留言討論'
             aria-pressed={isOpen}
-            onClick={() => setIsOpen((value) => !value)}
+            onClick={() => {
+               setIsOpen((value) => !value)
+               setPendingClickPoint(null)
+            }}
          >
             <MessageCircle size={19} strokeWidth={1.75} />
          </button>
@@ -448,7 +476,13 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
                                            : '在目前畫面中心新增討論'}
                                  </span>
                                  {activeThread && (
-                                    <button type='button' onClick={() => setActiveThread(null)}>
+                                    <button
+                                       type='button'
+                                       onClick={() => {
+                                          setActiveThread(null)
+                                          setPendingClickPoint(null)
+                                       }}
+                                    >
                                        新增討論
                                     </button>
                                  )}
