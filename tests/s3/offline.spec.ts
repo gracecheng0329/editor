@@ -271,8 +271,8 @@ test('offline node deletion racing with an online edit leaves no dangling connec
       })
       await expect(pair.ownerPage.getByLabel('畫布連線')).toContainText('edit survived reconnect')
       await expect(pair.editorPage.getByLabel('畫布連線')).toContainText('edit survived reconnect')
-      await expect(pair.ownerPage.getByLabel('畫布連線')).toContainText('世界座標')
-      await expect(pair.editorPage.getByLabel('畫布連線')).toContainText('世界座標')
+      await expect(pair.ownerPage.getByLabel('畫布連線')).toContainText('自由端點')
+      await expect(pair.editorPage.getByLabel('畫布連線')).toContainText('自由端點')
       const records = await checkpointRecords(pair.ownerPage)
       expect(Object.values(records).filter((record) => record.typeName === 'binding')).toHaveLength(
          0,

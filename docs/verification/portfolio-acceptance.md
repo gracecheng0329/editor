@@ -120,7 +120,7 @@ S2_PRODUCTION=1 S19_LOAD=1 pnpm exec playwright test --config playwright.portfol
 | 05 | `tests/s3/offline.spec.ts`、`tests/portfolio/journey.spec.ts` | [離線](s3-offline-reconnect.md)；正式節點與筆畫重連 |
 | 06 | `tests/s2/authorization.spec.ts`、`tests/s2/share-viewer.spec.ts`、`tests/s1/sharing.spec.ts` | API／合法同步寫入／RLS；本輪 public security smoke 只覆蓋未授權入口 |
 | 07 | `tests/s4-comments/review.spec.ts`、`tests/portfolio/journey.spec.ts` | [留言](s4-comments.md)；物件錨點移動與刪除須保留切片驗證 |
-| 08 | `tests/s4-comments/review.spec.ts`、`tests/s2/workspace.spec.ts` | 世界座標、縮放與提及；核心旅程不替代此矩陣 |
+| 08 | `tests/s4-comments/review.spec.ts`、`tests/s2/workspace.spec.ts` | 固定位置錨點、縮放與提及；核心旅程不替代此矩陣 |
 | 09 | `tests/s2/versions.spec.ts`、`tests/portfolio/journey.spec.ts` | [S5](s5-versioning-restore.md)；隔離預覽不污染在線房間 |
 | 10 | `tests/s2/restore.spec.ts`、`tests/portfolio/journey.spec.ts` | 三 contexts、舊世代保留提示與還原前快照；正式第三會話待驗收 |
 | 11 | `tests/s2/revocation.spec.ts`、`tests/s4-comments/authorization.spec.ts` | [撤權](s2-revocation.md)；畫布／留言／有效分享降級一起驗收 |
