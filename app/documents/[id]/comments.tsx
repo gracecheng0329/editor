@@ -53,7 +53,7 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
       setOverlayRoot(document.querySelector<HTMLElement>('.workspace-ui'))
    }, [])
    const anchorPositions = useMemo(() => {
-      // Camera changes move only the screen marker. Saved world coordinates stay fixed.
+      // Camera changes move only the screen marker. The saved anchor position stays fixed.
       void camera // Invalidate this memo when tldraw's mutable camera changes.
       return threads.map((thread, index) => {
          const world = anchorWorldPoint(

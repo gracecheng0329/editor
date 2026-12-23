@@ -1,6 +1,6 @@
 # Comments
 
-Anyone with read access can see anchored discussion threads on a document's canvas; signed-in users with write access (owner, editor, or a signed-in viewer holding a valid share link) can start threads, reply, mention participants, and resolve/reopen. Threads anchor to either a selected object or the current viewport's world coordinates and survive the anchored object's deletion.
+Anyone with read access can see anchored discussion threads on a document's canvas; signed-in users with write access (owner, editor, or a signed-in viewer holding a valid share link) can start threads, reply, mention participants, and resolve/reopen. Threads anchor to either a selected object or a fixed point on the canvas (the current viewport's center at creation time) and survive the anchored object's deletion.
 
 ## Sub-features
 
@@ -14,7 +14,7 @@ Anyone with read access can see anchored discussion threads on a document's canv
 
 - The "留言討論" icon button (message-circle icon) in the collaboration bar opens the "留言面板" side panel.
 - Canvas pins labeled "開啟討論串 N" jump to and open a specific thread.
-- The "討論位置" select picks object-vs-world anchoring for a *new* thread (hidden once replying).
+- The "討論位置" select picks object-vs-fixed-position anchoring for a *new* thread (hidden once replying).
 - "提及參與者" adds mentions; the textarea plus "送出留言" posts.
 - Each thread's own button toggles "解決討論" / "重新開啟討論" when the current user may resolve it.
 
@@ -25,7 +25,7 @@ Preconditions:
 - A document is open as the owner, with at least one node created (see `formal-canvas.md`) so the object-anchor path has something to select.
 
 - **Open the panel.** `await page.getByRole('button', { name: '留言討論' }).click()`. `aside[aria-label="留言面板"]` appears, initially showing "讓討論從這裡開始" (empty state).
-- **Start a world-anchored thread.** Leave "討論位置" at its default (world) and fill the composer: `await page.getByLabel('留言內容').fill('Does this need a cache layer?')` then `await page.getByRole('button', { name: '送出留言' }).click()`. A new thread card appears in the list with status "討論中".
+- **Start a fixed-position-anchored thread.** Leave "討論位置" at its default (the `world` option) and fill the composer: `await page.getByLabel('留言內容').fill('Does this need a cache layer?')` then `await page.getByRole('button', { name: '送出留言' }).click()`. A new thread card appears in the list with status "討論中".
 - **Start an object-anchored thread.** Select a node on canvas first (reuse `formal-canvas.md`'s "選取 <name>" button), then in the composer set `await page.getByLabel('討論位置').selectOption('object')`, fill the textarea, and submit the same way. A canvas pin labeled `開啟討論串 2` (or the next index) appears near that node.
 - **Reply.** Open a thread via its pin or the thread's own anchor button, then `await page.getByLabel('留言內容').fill('Good question — yes.')` and submit again. The composer heading reads "回覆討論串" while a thread is active; the new message appears under the existing one in the same thread card.
 - **Mention a participant.** `await page.getByLabel('提及參與者').selectOption({ label: /.../ })` (match a real participant's name/ID suffix from the dropdown — there must be at least one other participant with activity on the document for this list to be non-empty). A `@name` chip appears above the textarea before you submit.

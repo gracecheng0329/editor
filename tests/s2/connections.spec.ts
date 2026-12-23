@@ -104,7 +104,7 @@ test('node deletion preserves the last endpoint while a collaborator moves it an
    expect(Object.values(records).filter((record) => record.typeName === 'binding')).toHaveLength(0)
 })
 
-test('free world endpoints remain directional when a connection is labeled and moved', async ({
+test('free endpoints remain directional when a connection is labeled and moved', async ({
    participants: { alice, bob },
 }) => {
    await alice.getByLabel('新增連線標籤').fill('free relation')

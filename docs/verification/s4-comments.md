@@ -37,4 +37,4 @@ Before deploying, apply both S4 migrations to the target Supabase project and co
 
 No hosted deployment smoke test was run. The hosted Supabase Realtime version and JWT signing configuration still need confirmation before release. Viewer Realtime tickets last at most 45 seconds and the client renews them every 20 seconds; the earlier S4 authorization verification documents the limit for an already joined viewer channel.
 
-This implementation covers discussion creation, replies, persistence, access enforcement, object/world anchors, and live notification with Postgres rereads. It does not claim missed-event recovery guarantees, resolved/reopened discussions, or full AC-07/AC-19 coverage. Full restore/reconnect behavior remains for S5 as the issue specifies.
+This implementation covers discussion creation, replies, persistence, access enforcement, object/fixed-position anchors, and live notification with Postgres rereads. It does not claim missed-event recovery guarantees, resolved/reopened discussions, or full AC-07/AC-19 coverage. Full restore/reconnect behavior remains for S5 as the issue specifies.

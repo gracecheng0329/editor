@@ -1,12 +1,12 @@
 # S2 connections, text and canvas operations (#6)
 
-Scope: directed and labeled connections with node or world-coordinate endpoints; standalone text; selection, movement, resizing, pan and zoom; deletion isolation and convergence; confirmed recovery. tldraw sync remains the sole canvas authority. This is the connection/text portion of AC-03, AC-04, AC-12 and AC-17. Strokes and comments are excluded; this does not complete AC-15 or AC-17 as a whole.
+Scope: directed and labeled connections with node-bound or free endpoints; standalone text; selection, movement, resizing, pan and zoom; deletion isolation and convergence; confirmed recovery. tldraw sync remains the sole canvas authority. This is the connection/text portion of AC-03, AC-04, AC-12 and AC-17. Strokes and comments are excluded; this does not complete AC-15 or AC-17 as a whole.
 
 ## Implementation and public contract
 
-The formal document canvas uses native arrow and text records, default arrow bindings, and the existing shared client/server schema. Binding `toId` references the stable node shape ID. Free endpoints use world coordinates converted to the arrow's local coordinates. Node deletion uses tldraw's isolation lifecycle to preserve the terminal's last position while removing its binding; the remaining connection and opposite endpoint survive. No duplicate synchronization engine, custom merge algorithm, or new persistence endpoint is introduced.
+The formal document canvas uses native arrow and text records, default arrow bindings, and the existing shared client/server schema. Binding `toId` references the stable node shape ID. Free endpoints keep their canvas position converted to the arrow's local coordinates. Node deletion uses tldraw's isolation lifecycle to preserve the terminal's last position while removing its binding; the remaining connection and opposite endpoint survive. No duplicate synchronization engine, custom merge algorithm, or new persistence endpoint is introduced.
 
-The tools expose node/world endpoint selection, a directional arrow, editable connection label and standalone text. Native select/arrow/text/hand tools support direct canvas interaction; the accessible inspector exposes position and dimensions, and zoom controls affect the local camera. New nodes are spaced on a grid instead of sharing the same position. The object lists expose names, positions, sizes and endpoint coordinates for keyboard operation and inspection. Endpoint descriptions subscribe to both shape and binding changes.
+The tools expose node-bound/free endpoint selection, a directional arrow, editable connection label and standalone text. Native select/arrow/text/hand tools support direct canvas interaction; the accessible inspector exposes position and dimensions, and zoom controls affect the local camera. New nodes are spaced on a grid instead of sharing the same position. The object lists expose names, positions, sizes and endpoint coordinates for keyboard operation and inspection. Endpoint descriptions subscribe to both shape and binding changes.
 
 The existing automatic checkpoint equality check covers all document records, including arrows, text and bindings. Later edits invalidate earlier confirmation. Worker authorization and generation checks apply to every shape type; this slice does not change access policy or deliver #7 session revocation.
 
@@ -16,7 +16,7 @@ The pre-agreed boundaries from #1/#6 are the formal product UI in independent br
 
 - `/private/tmp/s2-6-red.log`: the real two-user journey failed because the formal canvas lacked the connection endpoint selector. Earlier startup failures and a fixture display-name mismatch were corrected before recording this behavior failure. The shared fixture now seeds display names directly, respecting the application's `full_name` precedence.
 - `/private/tmp/s2-6-green.log`: the first connection/text journey passed, including synchronization, detachment, resizing and a genuine Worker runtime restart with different runtime IDs.
-- `/private/tmp/s2-6-endpoints-red.log`: endpoint inspection was absent before its UI was added. The subsequent journey compares world coordinates before and after deletion, races deletion against a remote move, retains a connection label edit, checks convergence without duplicate connections and inspects the public authoritative checkpoint for dangling bindings.
+- `/private/tmp/s2-6-endpoints-red.log`: endpoint inspection was absent before its UI was added. The subsequent journey compares the free endpoint's coordinates before and after deletion, races deletion against a remote move, retains a connection label edit, checks convergence without duplicate connections and inspects the public authoritative checkpoint for dangling bindings.
 - The additional free-endpoint journey checks known coordinates before and after translation, direction markers and the absence of bindings. The text journey checks position and width after restart.
 
 Commands from the repository root (requires local Supabase; see [owner setup](s2-owner.md)):
@@ -38,9 +38,9 @@ The load test is opt-in and runs without retries. It creates five different auth
 Start local Supabase, the Worker and the formal Next frontend as documented in [the owner guide](s2-owner.md). Sign in as an owner, create a document and grant a second account editor access. Open the same document in two independent sessions.
 
 1. Add two nodes, choose them in the connection start/end selectors, enter a label and add the connection. Move or resize a selected node; the other session sees the attached connection follow it.
-2. Choose world coordinates for either endpoint, or use the connection tool to draw directly. Select the connection to edit its label or position; the arrow and endpoint summary indicate direction and world position.
+2. Choose a free endpoint position for either end, or use the connection tool to draw directly. Select the connection to edit its label or position; the arrow and endpoint summary indicate direction and position.
 3. Add standalone text and edit its contents, position and width. Use select to drag or resize, hand to pan, and the zoom buttons to adjust only your own view.
-4. Delete an attached node. The connection remains at its last endpoint position; the summary changes to a world-coordinate endpoint. The other endpoint stays attached.
+4. Delete an attached node. The connection remains at its last endpoint position; the summary changes to a free endpoint. The other endpoint stays attached.
 5. Wait for confirmed persistence, reopen, then restart the local test Worker and reopen again. Confirmed connections, text, positions, dimensions and deletion results remain.
 
 ## Deployment limits
