@@ -29,7 +29,7 @@ test('labeled directional connections and text synchronize, detach and survive r
    await expect(alice.getByLabel('畫布節點')).toContainText('300 × 98', { timeout: 2000 })
    await selectNode(alice, 'API')
    await alice.getByRole('button', { name: '刪除選取節點', exact: true }).click()
-   await expect(bob.getByLabel('畫布連線')).toContainText('世界座標', { timeout: 5000 })
+   await expect(bob.getByLabel('畫布連線')).toContainText('自由端點', { timeout: 5000 })
    await expect(bob.getByLabel('畫布連線')).toContainText('→ Database')
    await expect(bob.getByLabel('畫布連線').getByRole('listitem')).toHaveCount(1)
    await expect(alice.getByLabel('保存狀態')).toHaveText('已確認持久化')
@@ -73,7 +73,7 @@ test('node deletion preserves the last endpoint while a collaborator moves it an
    await selectNode(alice, 'Transient')
    await alice.getByRole('button', { name: '刪除選取節點', exact: true }).click()
    await expect(bob.getByLabel('連線端點 outbound')).toHaveText(before ?? '', { timeout: 5000 })
-   await expect(bob.getByLabel('畫布連線')).toContainText('世界座標')
+   await expect(bob.getByLabel('畫布連線')).toContainText('自由端點')
    // A fresh node exercises deletion racing with a remote move; the arrow label
    // is an unrelated concurrent edit that must survive that race.
    await addNode(alice, 'Racing')
