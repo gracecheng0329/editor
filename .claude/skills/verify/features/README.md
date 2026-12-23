@@ -28,7 +28,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 - [Auth & documents](./auth-and-documents.md) — disposable login, create/list/open/rename a private document.
 - [Formal canvas](./formal-canvas.md) — nodes, connections, freehand strokes, undo/redo, save confirmation.
 - [Sharing & viewer](./sharing-and-viewer.md) — share-link lifecycle, editor invites, the anonymous read-only viewer.
-- [Comments](./comments.md) — anchored threads on objects and world coordinates, mentions, resolve/reopen.
+- [Comments](./comments.md) — anchored threads on objects or a fixed canvas position, mentions, resolve/reopen.
 - [AI assistant](./ai-assistant.md) — the canvas-overlay chat that can insert generated diagrams/text.
 
 Not yet mapped: version history / restore (`docs/ADR/0004-generation-based-version-restore.md`), offline reconnect (S3). Add a file here the next time either is verified.

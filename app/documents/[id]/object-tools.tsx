@@ -81,7 +81,7 @@ export const ObjectTools = () => {
          .find((item) => item.props.terminal === terminal)
       const node = binding && editor.getShape<ArchitectureNode>(binding.toId)
       if (node) return node.props.title
-      return `世界座標 ${worldPoint(arrow, terminal)}`
+      return `自由端點 ${worldPoint(arrow, terminal)}`
    }
    const connections = useValue(
       'connection descriptions',
@@ -252,7 +252,7 @@ export const ObjectTools = () => {
                               (isStart ? setStartId : setEndId)(event.target.value)
                            }
                         >
-                           <option value=''>世界座標</option>
+                           <option value=''>自由端點</option>
                            {id && !nodes.some((node) => node.id === id) && (
                               <option value={id} disabled>
                                  節點已刪除，請重新選擇

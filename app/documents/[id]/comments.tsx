@@ -53,7 +53,7 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
       setOverlayRoot(document.querySelector<HTMLElement>('.workspace-ui'))
    }, [])
    const anchorPositions = useMemo(() => {
-      // Camera changes move only the screen marker. Saved world coordinates stay fixed.
+      // Camera changes move only the screen marker. The saved anchor position stays fixed.
       void camera // Invalidate this memo when tldraw's mutable camera changes.
       return threads.map((thread, index) => {
          const world = anchorWorldPoint(
@@ -156,7 +156,7 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
             activeThread !== null && threads.some((thread) => thread.id === activeThread)
          const anchor = isReply ? null : newAnchor()
          if (!isReply && !anchor) {
-            setError('請先選取要錨定的物件，或改用畫布世界座標。')
+            setError('請先選取要錨定的物件，或改用目前畫面中心作為錨點。')
             return
          }
          const endpoint = isReply
@@ -305,7 +305,7 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
                                           ? missing
                                              ? '錨點物件已不存在'
                                              : '物件留言'
-                                          : '畫布世界座標留言'}
+                                          : '固定位置留言'}
                                        <ArrowUpRight size={12} />
                                     </button>
                                     <div className='message-meta'>
@@ -376,7 +376,7 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
                               <div className='panel-empty'>
                                  <MessageCircle size={28} />
                                  <h3>讓討論從這裡開始</h3>
-                                 <p>留言獨立保存；錨點會跟著物件或世界座標移動。</p>
+                                 <p>留言獨立保存；錨點會跟著物件移動，或留在畫布上的固定位置。</p>
                               </div>
                            )}
                         </div>
@@ -409,7 +409,7 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
                                           setAnchorMode(event.target.value as 'world' | 'object')
                                        }
                                     >
-                                       <option value='world'>目前畫面中心（世界座標）</option>
+                                       <option value='world'>目前畫面中心</option>
                                        <option value='object' disabled={!selectedShape}>
                                           目前選取物件
                                        </option>
