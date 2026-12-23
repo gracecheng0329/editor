@@ -3,7 +3,7 @@
 import { ArrowUpRight, Link2, MessageCircle, Send, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { type TLShape, type TLShapeId, useEditor, useValue } from 'tldraw'
+import { type TLEventInfo, type TLShape, type TLShapeId, useEditor, useValue } from 'tldraw'
 import { useCommentStream } from './comment-stream'
 import type { CommentAnchor, CommentThread, Point } from './comment-types'
 
@@ -45,8 +45,12 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
    const [activeThread, setActiveThread] = useState<string | null>(null)
    const [anchorMode, setAnchorMode] = useState<'world' | 'object'>('world')
    const [isBusy, setIsBusy] = useState(false)
+   const [pendingClickPoint, setPendingClickPoint] = useState<Point | null>(null)
    const latestWorldPoints = useRef(new Map<string, Point>())
    const sentAnchorPoints = useRef(new Map<string, string>())
+   const clickSequence = useRef<{ count: number; time: number; x: number; y: number } | null>(
+      null,
+   )
    const selectedShape = selection.length === 1 ? selection[0] : null
    const threads = data?.threads ?? []
    useEffect(() => {
@@ -128,6 +132,49 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
       }, 180)
       return () => window.clearTimeout(timer)
    }, [data?.canWrite, documentId, editor, shapesById, shareToken, threads])
+   useEffect(() => {
+      if (!data?.canWrite) return
+      const handleEvent = (info: TLEventInfo) => {
+         if (info.type !== 'pointer' || info.name !== 'pointer_down') return
+         if (info.target !== 'canvas' && info.target !== 'shape') return
+         if (editor.getCurrentToolId() !== 'select') return
+         const now = Date.now()
+         const prev = clickSequence.current
+         const windowMs =
+            prev?.count === 1
+               ? editor.options.doubleClickDurationMs
+               : editor.options.multiClickDurationMs
+         const withinWindow = prev !== null && now - prev.time <= windowMs
+         const withinDistance =
+            prev !== null &&
+            (info.point.x - prev.x) ** 2 + (info.point.y - prev.y) ** 2 <= 40 ** 2 // mirrors tldraw's own ClickManager hit-radius
+         const count =
+            withinWindow && withinDistance ? (prev as NonNullable<typeof prev>).count + 1 : 1
+         if (count >= 3) {
+            clickSequence.current = null
+            if (info.target === 'shape') {
+               // editor.updateCurrentPageState() can't set editingShapeId (excluded from its
+               // partial type despite its own doc comment's example) -- setEditingShape(null) is
+               // the public API that force-exits native double_click text-edit mode.
+               editor.setEditingShape(null)
+               editor.select(info.shape.id)
+               setAnchorMode('object')
+            } else {
+               const page = editor.screenToPage(info.point)
+               setPendingClickPoint({ x: page.x, y: page.y })
+               setAnchorMode('world')
+            }
+            setActiveThread(null)
+            setIsOpen(true)
+            return
+         }
+         clickSequence.current = { count, time: now, x: info.point.x, y: info.point.y }
+      }
+      editor.on('event', handleEvent)
+      return () => {
+         editor.off('event', handleEvent)
+      }
+   }, [editor, data?.canWrite])
    const newAnchor = () => {
       if (anchorMode === 'object') {
          if (!selectedShape) return null
@@ -142,7 +189,7 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
             world,
          }
       }
-      const point = editor.getViewportPageBounds().center
+      const point = pendingClickPoint ?? editor.getViewportPageBounds().center
       return { type: 'world', x: point.x, y: point.y }
    }
    const submit = async (event: React.FormEvent) => {
@@ -186,6 +233,7 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
          setDraft('')
          setMentions([])
          setActiveThread(result.id)
+         setPendingClickPoint(null)
          await reload()
       } catch {
          setError('留言沒有送出，請確認連線後重試。')
@@ -273,7 +321,10 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
                               type='button'
                               className='icon-button'
                               aria-label='關閉留言面板'
-                              onClick={() => setIsOpen(false)}
+                              onClick={() => {
+                                 setIsOpen(false)
+                                 setPendingClickPoint(null)
+                              }}
                            >
                               <X size={18} />
                            </button>
@@ -391,7 +442,9 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
                                        ? '回覆討論串'
                                        : anchorMode === 'object' && selectedShape
                                          ? '在選取物件上新增討論'
-                                         : '在目前畫面中心新增討論'}
+                                         : anchorMode === 'world' && pendingClickPoint !== null
+                                           ? '在點擊位置新增討論'
+                                           : '在目前畫面中心新增討論'}
                                  </span>
                                  {activeThread && (
                                     <button type='button' onClick={() => setActiveThread(null)}>
@@ -405,9 +458,10 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
                                     <select
                                        aria-label='討論位置'
                                        value={anchorMode}
-                                       onChange={(event) =>
+                                       onChange={(event) => {
                                           setAnchorMode(event.target.value as 'world' | 'object')
-                                       }
+                                          setPendingClickPoint(null)
+                                       }}
                                     >
                                        <option value='world'>目前畫面中心</option>
                                        <option value='object' disabled={!selectedShape}>
