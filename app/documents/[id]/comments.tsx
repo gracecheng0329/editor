@@ -140,22 +140,23 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
          if (editor.getCurrentToolId() !== 'select') return
          const now = Date.now()
          const prev = clickSequence.current
-         const windowMs =
-            prev?.count === 1
-               ? editor.options.doubleClickDurationMs
-               : editor.options.multiClickDurationMs
-         const withinWindow = prev !== null && now - prev.time <= windowMs
-         const withinDistance =
-            prev !== null &&
-            (info.point.x - prev.x) ** 2 + (info.point.y - prev.y) ** 2 <= 40 ** 2 // mirrors tldraw's own ClickManager hit-radius
-         const count =
-            withinWindow && withinDistance ? (prev as NonNullable<typeof prev>).count + 1 : 1
+         let count = 1
+         if (prev !== null) {
+            const windowMs =
+               prev.count === 1
+                  ? editor.options.doubleClickDurationMs
+                  : editor.options.multiClickDurationMs
+            const withinWindow = now - prev.time <= windowMs
+            // 40px mirrors tldraw's own ClickManager click-distance tolerance
+            const withinDistance =
+               (info.point.x - prev.x) ** 2 + (info.point.y - prev.y) ** 2 <= 40 ** 2
+            if (withinWindow && withinDistance) count = prev.count + 1
+         }
          if (count >= 3) {
             clickSequence.current = null
             if (info.target === 'shape') {
-               // editor.updateCurrentPageState() can't set editingShapeId (excluded from its
-               // partial type despite its own doc comment's example) -- setEditingShape(null) is
-               // the public API that force-exits native double_click text-edit mode.
+               // updateCurrentPageState()'s partial type excludes editingShapeId;
+               // setEditingShape(null) is the public API for the same effect.
                editor.setEditingShape(null)
                editor.select(info.shape.id)
                setAnchorMode('object')
