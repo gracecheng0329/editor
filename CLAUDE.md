@@ -28,9 +28,12 @@ Test suites (each is an isolated Playwright config; most need Chrome and a dedic
 
 ```sh
 pnpm exec playwright test --config playwright.s1.config.ts         # documents & access (needs local Supabase, port 3101)
+pnpm exec playwright test --config playwright.s1-auth.config.ts    # auth UI only, one spec file, no sync worker (port 3102)
 pnpm exec playwright test --config playwright.g0.config.ts         # canvas sync tech validation (no Supabase; ports 3100/8787/8788)
 pnpm exec playwright test --config playwright.s2.config.ts         # realtime collaboration
+pnpm exec playwright test --config playwright.s3.config.ts         # offline/freehand (shares s2's webServer, port 3102)
 pnpm exec playwright test --config playwright.s2-remote.config.ts
+pnpm exec playwright test --config playwright.s4.config.ts         # realtime harness only, no Next.js (port 8791)
 pnpm exec playwright test --config playwright.s4-comments.config.ts
 pnpm exec playwright test --config playwright.portfolio.config.ts  # full deployed-acceptance journeys
 pnpm exec playwright test --config playwright.portfolio-local.config.ts
