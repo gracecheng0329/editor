@@ -23,7 +23,11 @@ test('a pin toggles its thread without zooming, and the list keeps to open threa
       const addNote = async (x: number, y: number) => {
          await page.getByTitle('便利貼 (N)').click()
          await page.mouse.click(x, y)
+         // The note's text editor mounts a moment later and takes the keyboard.
+         const noteText = page.locator('.ProseMirror')
+         await expect(noteText).toBeFocused()
          await page.keyboard.press('Escape')
+         await expect(noteText).toHaveCount(0)
          await page.getByRole('button', { name: '選取 V' }).click()
       }
       const addComment = async (x: number, y: number, body: string) => {
