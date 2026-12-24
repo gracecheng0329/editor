@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { CommentAvatar } from './comment-avatar'
 import { CommentByline } from './comment-byline'
 import type { CommentThread } from './comment-types'
+import { useSlideUp } from './use-slide-up'
 
 const FILTERS = [
    { id: 'all', label: '全部' },
@@ -42,6 +43,7 @@ export const CommentPanel = ({
    const [search, setSearch] = useState('')
    const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('open')
    const [isFilterOpen, setIsFilterOpen] = useState(false)
+   const list = useSlideUp()
    const needle = search.trim().toLowerCase()
    const visible = threads
       // Threads arrive newest first; numbers follow creation order so they stay put.
@@ -98,12 +100,13 @@ export const CommentPanel = ({
                ))}
             </div>
          )}
-         <div className='thread-list'>
+         <div ref={list} className='thread-list'>
             {visible.map(({ thread, number }) => {
                const [first, ...replies] = thread.messages
                return (
                   <article
                      key={thread.id}
+                     data-thread-id={thread.id}
                      className={`thread-card ${activeThreadId === thread.id ? 'selected' : ''}`}
                   >
                      <button type='button' className='thread-open' onClick={() => onOpen(thread)}>
