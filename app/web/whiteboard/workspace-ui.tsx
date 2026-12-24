@@ -61,6 +61,7 @@ import {
    track,
    useEditor,
 } from 'tldraw'
+import { assignCollaboratorAvatars } from '@/lib/collaborator-avatars'
 import {
    type ArchitectureNode,
    architectureShapeUtils,
@@ -637,9 +638,10 @@ const WorkspaceChromeContent = ({
             )}
             {remote && (
                <ul className='workspace-collaborators' aria-label='協作者'>
-                  {remote.collaborators.map((peer) => (
+                  {assignCollaboratorAvatars(remote.collaborators).map((peer) => (
                      <li key={peer.id} title={peer.name} style={{ background: peer.color }}>
-                        {peer.name}
+                        <span aria-hidden='true'>{peer.initial}</span>
+                        <span className='collaborator-name'>{peer.name}</span>
                      </li>
                   ))}
                </ul>
