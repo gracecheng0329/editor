@@ -51,6 +51,12 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
    const clickSequence = useRef<{ count: number; time: number; x: number; y: number } | null>(
       null,
    )
+   // Mirrors ClickManager's separate _clickScreenPoint: updated on both pointer_down
+   // and pointer_up, read only by the pointer_move drag-cancel check below. Kept apart
+   // from clickSequence's x/y (ClickManager's _previousScreenPoint equivalent), which a
+   // subsequent pointer_down's multi-click-distance check must compare against this
+   // click's press position, not wherever the pointer happened to release.
+   const dragCancelPoint = useRef<{ x: number; y: number } | null>(null)
    const selectedShape = selection.length === 1 ? selection[0] : null
    const threads = data?.threads ?? []
    useEffect(() => {
@@ -137,26 +143,27 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
       const handleEvent = (info: TLEventInfo) => {
          if (info.type !== 'pointer') return
          if (info.name === 'pointer_move') {
-            const prev = clickSequence.current
-            if (prev === null) return
+            const dragFrom = dragCancelPoint.current
+            if (dragFrom === null) return
             // Mirrors ClickManager.handlePointerEvent's pointer_move case: cancel the
             // in-progress click sequence once movement since the last pointer_down
             // exceeds the (coarse-pointer-aware) drag-distance threshold.
             const threshold = editor.getInstanceState().isCoarsePointer
                ? editor.options.coarseDragDistanceSquared
                : editor.options.dragDistanceSquared
-            const dist2 = (info.point.x - prev.x) ** 2 + (info.point.y - prev.y) ** 2
+            const dist2 = (info.point.x - dragFrom.x) ** 2 + (info.point.y - dragFrom.y) ** 2
             if (dist2 > threshold) clickSequence.current = null
             return
          }
          if (info.name === 'pointer_up') {
             // Mirrors ClickManager.handlePointerEvent's pointer_up case: refresh the
-            // click-position reference so a subsequent pointer_move's drag-cancel
-            // check compares against where the pointer was actually released, not a
-            // potentially stale pointer_down position.
-            const prev = clickSequence.current
-            if (prev !== null) {
-               clickSequence.current = { ...prev, x: info.point.x, y: info.point.y }
+            // drag-cancel reference so a subsequent pointer_move's check compares
+            // against where the pointer was actually released, not a potentially
+            // stale pointer_down position. clickSequence.current is untouched here —
+            // it must keep tracking this click's *press* position for the next
+            // pointer_down's multi-click-distance check.
+            if (dragCancelPoint.current !== null) {
+               dragCancelPoint.current = { x: info.point.x, y: info.point.y }
             }
             return
          }
@@ -166,12 +173,18 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
             // in-progress click-counting sequence instead of leaving stale state
             // for the next click to be compared against.
             clickSequence.current = null
+            dragCancelPoint.current = null
             return
          }
          if (info.button !== 0) {
-            // Only a real left-click counts toward the triple-click gesture; a
-            // middle-click or pen-eraser tap must not advance or satisfy the sequence.
+            // Middle- and right-clicks never reach here as 'pointer_down': tldraw's
+            // Editor.dispatch renames info.name to 'middle_click'/'right_click' for
+            // those buttons before emitting, so the name check above already filters
+            // them out. What does still arrive as 'pointer_down' with button !== 0 is
+            // a stylus-eraser tap (button 5) or an exotic browser back/forward button
+            // (3/4) — those must not advance or satisfy the triple-click sequence.
             clickSequence.current = null
+            dragCancelPoint.current = null
             return
          }
          if (editor.getEditingShapeId() !== null) {
@@ -180,14 +193,17 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
             // cursor/selection handling, not to our triple-click detector — a triple
             // click to select a line of text must not be hijacked into reopening comments.
             clickSequence.current = null
+            dragCancelPoint.current = null
             return
          }
          if (editor.getCurrentToolId() !== 'select') {
             // A click while another tool is active (e.g. the user switched to draw
             // and back) must not resume a sequence counted before the tool switch.
             clickSequence.current = null
+            dragCancelPoint.current = null
             return
          }
+         dragCancelPoint.current = { x: info.point.x, y: info.point.y }
          const now = Date.now()
          const prev = clickSequence.current
          let count = 1
@@ -204,12 +220,18 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
          }
          if (count >= 3) {
             clickSequence.current = null
-            if (info.target === 'shape') {
-               // updateCurrentPageState()'s partial type excludes editingShapeId;
-               // setEditingShape(null) is the public API for the same effect.
-               editor.setEditingShape(null)
+            // A real single click only selects a locked shape when the app has opted
+            // into editor.options.selectLockedShapes (see tldraw's SelectTool Idle
+            // state) — a path this app doesn't take. Falling through to the
+            // world-anchor branch for a locked shape keeps triple-click from reaching
+            // a shape no ordinary click could select.
+            if (
+               info.target === 'shape' &&
+               (editor.options.selectLockedShapes || !info.shape.isLocked)
+            ) {
                editor.select(info.shape.id)
                setAnchorMode('object')
+               setPendingClickPoint(null)
             } else {
                const page = editor.screenToPage(info.point)
                setPendingClickPoint({ x: page.x, y: page.y })
