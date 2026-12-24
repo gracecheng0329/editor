@@ -120,7 +120,7 @@ test('place a comment with the tool, mention a person, then drag the pin', async
       await page.mouse.move(resting.x - 80, resting.y + 60, { steps: 6 })
       await dialog.getByRole('button', { name: '解決討論' }).focus()
       await page.keyboard.press('Enter')
-      await expect(dialog.getByRole('button', { name: '解決討論' })).toBeDisabled()
+      await expect(dialog.getByRole('button', { name: '重新開啟討論' })).toBeDisabled()
       await page.mouse.up()
       await expect
          .poll(

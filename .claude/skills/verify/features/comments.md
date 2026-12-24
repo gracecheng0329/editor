@@ -15,8 +15,8 @@ Anyone with read access can see anchored discussion threads on a document's canv
 ## How to get to it (user POV)
 
 - The "新增留言 C" button (bottom toolbar; floating for a viewer), or the `C` key, arms the tool. Click the canvas, or press Enter to use the selected object or view centre. Escape disarms.
-- Canvas pins labeled "開啟討論串 N" open the thread popover (dialog "討論串"; "新增留言" while drafting). A click also opens the "留言面板" list; a drag does not.
-- The "留言討論" button in the collaboration bar opens the "留言面板" list.
+- Canvas pins labeled "開啟討論串 N" open the thread popover (dialog "討論串"; "新增留言" while drafting). A click also opens the "留言面板" list. Neither a pin nor a panel card changes the zoom; a second click closes the popover and leaves the list. A drag does neither.
+- The "留言討論" button in the collaboration bar opens the "留言面板" list. It shows unresolved threads until "篩選留言" picks another filter.
 
 ## Driving it with Playwright
 
@@ -28,7 +28,7 @@ Preconditions:
 - **Reply.** Fill "留言內容" again inside the dialog and press Enter.
 - **Mention.** Press "標記人名" and pick a `getByRole('option')`. The list holds the owner, editors, and viewers who have opened the comments.
 - **Move.** Drag the pin with `page.mouse`; confirm `anchor` through `GET /api/documents/<id>/comments`.
-- **Resolve.** Click "解決討論" in the dialog or on the panel card; the dialog reads "已解決".
+- **Resolve.** Click "解決討論" in the dialog or on the selected panel card (only that card has the button); the dialog reads "已解決" and the card leaves the default list.
 - **Panel.** `getByLabel('搜尋留言')` and "篩選留言" (全部 / 未解決 / 已解決).
 - **Readonly confirmation.** In an anonymous `/share#<token>` context, the panel shows "匿名觀看者可閱讀討論…" and there is no "新增留言 C" button or "留言內容" field.
 

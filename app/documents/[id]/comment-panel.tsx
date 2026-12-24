@@ -40,7 +40,7 @@ export const CommentPanel = ({
    onClose,
 }: CommentPanelProps) => {
    const [search, setSearch] = useState('')
-   const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('all')
+   const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('open')
    const [isFilterOpen, setIsFilterOpen] = useState(false)
    const needle = search.trim().toLowerCase()
    const visible = threads
@@ -67,7 +67,7 @@ export const CommentPanel = ({
             </label>
             <button
                type='button'
-               className={`icon-button ${filter === 'all' ? '' : 'is-active'}`}
+               className={`icon-button ${filter === 'open' ? '' : 'is-active'}`}
                aria-label='篩選留言'
                aria-expanded={isFilterOpen}
                onClick={() => setIsFilterOpen((open) => !open)}
@@ -121,7 +121,7 @@ export const CommentPanel = ({
                            {replies.length ? `${replies.length} 則回覆` : '回覆'}
                         </span>
                      </button>
-                     {thread.canResolve && (
+                     {thread.canResolve && activeThreadId === thread.id && (
                         <button
                            type='button'
                            className={`icon-button thread-resolve ${thread.status === 'resolved' ? 'is-active' : ''}`}
