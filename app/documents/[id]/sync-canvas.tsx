@@ -31,7 +31,7 @@ import {
 import 'tldraw/tldraw.css'
 import { ConfirmModal, ModalFrame } from '@/app/web/whiteboard/workspace-surfaces'
 import { SyncedWorkspaceUi, WorkspaceUnavailable } from '@/app/web/whiteboard/workspace-ui'
-import { COLLABORATOR_COLORS } from '@/lib/collaborator-avatars'
+import { collaboratorColor } from '@/lib/collaborator-avatars'
 import { AiChat } from './ai-chat'
 import { syncedBindingUtils } from './arrow-binding'
 import { DocumentComments } from './comments'
@@ -936,13 +936,7 @@ const ConnectedCanvas = ({
    const [isReadOnly, setIsReadOnly] = useState(viewer)
    const [isAccessDenied, setIsAccessDenied] = useState(false)
    const users = useMemo(() => {
-      const color =
-         COLLABORATOR_COLORS[
-            Array.from(identity.id).reduce(
-               (hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0,
-               0,
-            ) % COLLABORATOR_COLORS.length
-         ]
+      const color = collaboratorColor(identity.id)
       return {
          currentUser: atom('authenticated user', {
             id: createUserId(identity.id),
