@@ -1950,14 +1950,25 @@ kbd {
    margin: 0;
 }
 .workspace-collaborators li {
-   max-width: 64px;
-   overflow: hidden;
-   text-overflow: ellipsis;
-   white-space: nowrap;
+   display: flex;
+   flex: none;
+   width: 28px;
+   height: 28px;
+   align-items: center;
+   justify-content: center;
    color: white;
-   padding: 6px;
-   border-radius: 16px;
-   font-size: 10px;
+   border-radius: 50%;
+   font-size: 12px;
+   font-weight: 600;
+}
+/* Visually hidden, still read by screen readers. */
+.workspace-collaborators .collaborator-name {
+   position: absolute;
+   width: 1px;
+   height: 1px;
+   overflow: hidden;
+   clip-path: inset(50%);
+   white-space: nowrap;
 }
 .workspace-panel-body {
    overflow: auto;
