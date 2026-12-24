@@ -149,11 +149,36 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
             if (dist2 > threshold) clickSequence.current = null
             return
          }
+         if (info.name === 'pointer_up') {
+            // Mirrors ClickManager.handlePointerEvent's pointer_up case: refresh the
+            // click-position reference so a subsequent pointer_move's drag-cancel
+            // check compares against where the pointer was actually released, not a
+            // potentially stale pointer_down position.
+            const prev = clickSequence.current
+            if (prev !== null) {
+               clickSequence.current = { ...prev, x: info.point.x, y: info.point.y }
+            }
+            return
+         }
          if (info.name !== 'pointer_down') return
          if (info.target !== 'canvas' && info.target !== 'shape') {
             // A stray click on UI chrome (handle/selection/overlay) breaks any
             // in-progress click-counting sequence instead of leaving stale state
             // for the next click to be compared against.
+            clickSequence.current = null
+            return
+         }
+         if (info.button !== 0) {
+            // Only a real left-click counts toward the triple-click gesture; a
+            // middle-click or pen-eraser tap must not advance or satisfy the sequence.
+            clickSequence.current = null
+            return
+         }
+         if (editor.getEditingShapeId() !== null) {
+            // While any shape's text is being edited, every pointer_down in that
+            // session (even target: 'shape' ones) belongs to the text editor's own
+            // cursor/selection handling, not to our triple-click detector — a triple
+            // click to select a line of text must not be hijacked into reopening comments.
             clickSequence.current = null
             return
          }
