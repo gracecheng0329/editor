@@ -40,13 +40,17 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
    const [target, setTarget] = useState<CommentTarget | null>(null)
    const [isBusy, setIsBusy] = useState(false)
    const [moving, setMoving] = useState<{ id: string; page: Point } | null>(null)
+   // Shown while the write and the read after it are under way; a refused write drops it.
+   const [resolving, setResolving] = useState<Pick<CommentThread, 'id' | 'status'> | null>(null)
    const [overlayRoot, setOverlayRoot] = useState<HTMLElement | null>(null)
    const [toolSlot, setToolSlot] = useState<Element | null>(null)
    const latestPoints = useRef(new Map<string, Point>())
    const sentAnchorPoints = useRef(new Map<string, string>())
    const draftKey = useRef(0)
    const drafts = useRef(new Map<string, CommentDraft>())
-   const threads = data?.threads ?? []
+   const threads = (data?.threads ?? []).map((thread) =>
+      thread.id === resolving?.id ? { ...thread, status: resolving.status } : thread,
+   )
    const canWrite = data?.canWrite ?? false
    const base = `/api/documents/${encodeURIComponent(documentId)}/comments`
    const shapeIds = new Set<string>(shapes.map((shape) => shape.id))
@@ -216,14 +220,17 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
       )
       return true
    }
-   const toggleStatus = (thread: CommentThread) => {
+   const toggleStatus = async (thread: CommentThread) => {
       if (isBusy) return
-      void send(
+      const status = thread.status === 'open' ? 'resolved' : 'open'
+      setResolving({ id: thread.id, status })
+      await send(
          `${base}/threads/${encodeURIComponent(thread.id)}`,
          'PATCH',
-         { status: thread.status === 'open' ? 'resolved' : 'open' },
+         { status },
          '無法變更討論狀態',
       )
+      setResolving(null)
    }
    // The pin and its popover are both drawn from `moving`, so they travel together.
    const dragThread = (thread: CommentThread, client: Point) => {
@@ -253,8 +260,6 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
       const { anchor } = thread
       if (anchor.type === 'object' && shapeIds.has(anchor.objectId)) {
          editor.select(anchor.objectId as TLShapeId)
-         editor.zoomToSelection({ animation: { duration: 200 } })
-         return
       }
       const page = anchorPagePoint(editor, anchor, latestPoints.current.get(thread.id))
       const isUnderPanel =
@@ -353,7 +358,9 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
                            number={threads.length - index}
                            position={overlayPoint(editor, pagePoint(thread))}
                            isSelected={openedThread?.id === thread.id}
-                           onOpen={() => openThread(thread)}
+                           onOpen={() =>
+                              openedThread?.id === thread.id ? setTarget(null) : openThread(thread)
+                           }
                            onDrag={(client) => dragThread(thread, client)}
                            onDrop={(client) => void moveThread(thread, client)}
                            onDragCancel={() => setMoving(null)}

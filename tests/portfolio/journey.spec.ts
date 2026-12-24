@@ -83,7 +83,8 @@ test('portfolio: create, share, invite, collaborate, reconnect, discuss, preview
       await editor.getByRole('button', { name: '送出留言', exact: true }).click()
       await expect(owner.locator('.thread-card')).toContainText('1 則回覆', { timeout: 2000 })
       await thread.getByRole('button', { name: '解決討論', exact: true }).click()
-      await expect(owner.locator('.thread-card')).toContainText('已解決')
+      // A resolved thread leaves the default list.
+      await expect(owner.locator('.thread-card')).toHaveCount(0)
       await Promise.all(
          [owner, editor].map((page) =>
             page.getByRole('button', { name: '關閉留言面板', exact: true }).click(),
@@ -131,6 +132,8 @@ test('portfolio: create, share, invite, collaborate, reconnect, discuss, preview
       await expect(owner.getByLabel('畫布節點')).not.toContainText('After milestone')
       await saved(owner)
       await owner.getByRole('button', { name: '留言討論', exact: true }).click()
+      await owner.getByRole('button', { name: '篩選留言', exact: true }).click()
+      await owner.getByRole('button', { name: '已解決', exact: true }).click()
       await owner.locator('.thread-card .thread-open').click()
       await expect(owner.getByRole('dialog', { name: '討論串' })).toContainText('Boundary reviewed')
       expect((await anonymous.request.get(`/api${path}`)).status()).toBe(401)

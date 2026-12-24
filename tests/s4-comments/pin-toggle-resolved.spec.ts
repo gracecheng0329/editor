@@ -1,0 +1,115 @@
+import { expect, test } from '@playwright/test'
+import { registeredUser } from '../s1/sharing-fixtures'
+
+test('a pin toggles its thread without zooming, and the list keeps to open threads', async ({
+   browser,
+}) => {
+   const owner = await registeredUser(true, 'Toggle owner')
+   const origin = 'http://127.0.0.1:3103'
+   const context = await browser.newContext()
+   try {
+      await context.addCookies(owner.browserCookies().map((cookie) => ({ ...cookie, url: origin })))
+      const created = await context.request.post('/api/documents', {
+         headers: { Origin: origin },
+         data: { title: 'Toggle' },
+      })
+      const { id } = await created.json()
+      const page = await context.newPage()
+      await page.goto(`/documents/${id}`)
+      const tool = page.getByRole('button', { name: '新增留言 C' })
+      const dialog = page.getByRole('dialog', { name: '討論串' })
+      const panel = page.getByRole('complementary', { name: '留言面板' })
+      const resolve = panel.getByRole('button', { name: '解決討論' })
+      const addNote = async (x: number, y: number) => {
+         await page.getByTitle('便利貼 (N)').click()
+         await page.mouse.click(x, y)
+         await page.keyboard.press('Escape')
+         await page.getByRole('button', { name: '選取 V' }).click()
+      }
+      const addComment = async (x: number, y: number, body: string) => {
+         await tool.click()
+         await page.mouse.click(x, y)
+         await page.getByLabel('留言內容').fill(body)
+         await page.keyboard.press('Enter')
+         await expect(dialog.getByText(body)).toBeVisible()
+         await page.getByRole('button', { name: '關閉討論串' }).click()
+      }
+      await expect(page.getByLabel('保存狀態')).toHaveText('已確認持久化')
+      // Off centre, so that zooming to the object would move its pin.
+      await addNote(450, 300)
+      await addComment(470, 320, 'on the note')
+      await addComment(700, 550, 'on the canvas')
+      const { threads } = await (await context.request.get(`/api/documents/${id}/comments`)).json()
+      expect(threads.map((thread: { anchor: { type: string } }) => thread.anchor.type)).toEqual([
+         'world',
+         'object',
+      ])
+
+      const pin = page.getByRole('button', { name: '開啟討論串 1' })
+      const before = await pin.boundingBox()
+      await pin.click()
+      await expect(dialog).toBeVisible()
+      // Longer than the camera animation, so that a zoom would have finished.
+      await page.waitForTimeout(600)
+      expect(await pin.boundingBox()).toEqual(before)
+      await expect(panel.locator('.thread-card')).toHaveCount(2)
+      await expect(resolve).toHaveCount(1)
+      await expect(panel.locator('.thread-card.selected .thread-resolve')).toBeVisible()
+
+      await pin.click()
+      await expect(dialog).toHaveCount(0)
+      await expect(panel).toBeVisible()
+      await expect(resolve).toHaveCount(0)
+
+      // A card in the list opens its thread at the zoom the reader chose.
+      await panel.locator('.thread-open').filter({ hasText: 'on the note' }).click()
+      await expect(dialog).toBeVisible()
+      await page.waitForTimeout(600)
+      expect(await pin.boundingBox()).toEqual(before)
+      await pin.click()
+
+      await pin.click()
+      // A refused change puts the card back and says so.
+      await page.route('**/comments/threads/*', (route) =>
+         route.fulfill({ status: 503, body: '{}' }),
+      )
+      await resolve.click()
+      await expect(panel.getByRole('alert')).toContainText('無法變更討論狀態')
+      await expect(panel.locator('.thread-card')).toHaveCount(2)
+      await page.unroute('**/comments/threads/*')
+
+      // The card leaves on the click, while the server has yet to answer.
+      let release = () => {}
+      const gate = new Promise<void>((resolve) => {
+         release = resolve
+      })
+      await page.route('**/comments/threads/*', async (route) => {
+         await gate
+         await route.continue()
+      })
+      await resolve.click()
+      await expect(panel.locator('.thread-card')).toHaveCount(1)
+      await expect(dialog.getByText('已解決', { exact: true })).toBeVisible()
+      release()
+      await expect(dialog.getByRole('button', { name: '重新開啟討論' })).toBeEnabled()
+      await page.unroute('**/comments/threads/*')
+      await expect(panel.locator('.thread-card')).toHaveCount(1)
+      await expect(panel.locator('.thread-card')).toContainText('on the canvas')
+      await panel.getByRole('button', { name: '篩選留言' }).click()
+      await panel.getByRole('button', { name: '已解決' }).click()
+      await expect(panel.locator('.thread-card')).toContainText('on the note')
+
+      // A pin on an object stays reachable where the list opens, too.
+      await pin.click()
+      await panel.getByRole('button', { name: '關閉留言面板' }).click()
+      await addNote(1150, 250)
+      await addComment(1170, 270, 'on the edge note')
+      const edgePin = page.getByRole('button', { name: '開啟討論串 3' })
+      await edgePin.click()
+      await expect(panel).toBeVisible()
+      await edgePin.click({ trial: true, timeout: 5_000 })
+   } finally {
+      await context.close()
+      await owner.cleanup()
+   }
+})

@@ -78,6 +78,7 @@ export const CommentPin = ({
          className={`comment-pin ${isSelected ? 'selected' : ''} ${thread.status === 'resolved' ? 'resolved' : ''} ${isDragging ? 'dragging' : ''}`}
          style={{ left: position.x, top: position.y }}
          aria-label={`開啟討論串 ${number}`}
+         aria-expanded={isSelected}
          onPointerDown={handlePointerDown}
          onPointerMove={handlePointerMove}
          onPointerUp={handlePointerUp}
