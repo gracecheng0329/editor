@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { collaboratorAvatars, collaboratorColors } from '../lib/collaborator-avatars.ts'
+import { assignCollaboratorAvatars, COLLABORATOR_COLORS } from '../lib/collaborator-avatars.ts'
 
-const [first, second] = collaboratorColors
+const [first, second] = COLLABORATOR_COLORS
 
 test('shows the uppercased first character of the name', () => {
-   const avatars = collaboratorAvatars([
+   const avatars = assignCollaboratorAvatars([
       { id: '1', name: 'gracecheng', color: first },
       { id: '2', name: 'ella000', color: first },
       { id: '3', name: '王小明', color: first },
@@ -17,7 +17,7 @@ test('shows the uppercased first character of the name', () => {
 })
 
 test('keeps the cursor color when initials differ', () => {
-   const avatars = collaboratorAvatars([
+   const avatars = assignCollaboratorAvatars([
       { id: '1', name: 'grace', color: first },
       { id: '2', name: 'ella', color: first },
    ])
@@ -28,19 +28,23 @@ test('keeps the cursor color when initials differ', () => {
 })
 
 test('gives every same-initial peer a different color, even past the palette size', () => {
-   const peers = Array.from({ length: collaboratorColors.length + 3 }, (_, index) => ({
+   const peers = Array.from({ length: COLLABORATOR_COLORS.length + 3 }, (_, index) => ({
       id: String(index),
       name: index % 2 ? 'ella' : 'Eric',
       color: second,
    }))
-   const colors = collaboratorAvatars(peers).map((avatar) => avatar.color)
+   const colors = assignCollaboratorAvatars(peers).map((avatar) => avatar.color)
    assert.equal(new Set(colors).size, peers.length)
 })
 
-test('assigns the same colors regardless of list order', () => {
-   const peers = [
-      { id: 'a', name: 'ella', color: first },
-      { id: 'b', name: 'eric', color: first },
+test('keeps colors when a reconnect gives a peer a new presence id', () => {
+   const before = [
+      { id: 'presence-a', name: 'ella', color: first },
+      { id: 'presence-b', name: 'eric', color: first },
    ]
-   assert.deepEqual(collaboratorAvatars(peers.toReversed()), collaboratorAvatars(peers))
+   const after = [{ ...before[0], id: 'presence-z' }, before[1]]
+   assert.deepEqual(
+      assignCollaboratorAvatars(after).map((avatar) => avatar.color),
+      assignCollaboratorAvatars(before).map((avatar) => avatar.color),
+   )
 })
