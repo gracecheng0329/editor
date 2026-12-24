@@ -1162,6 +1162,7 @@ const ConnectedCanvas = ({
             shapeUtils={shapeUtils}
             bindingUtils={syncedBindingUtils}
             hideUi
+            options={{ createTextOnCanvasDoubleClick: false }}
             onMount={(editor) => {
                editorRef.current = editor
                editor.updateInstanceState({ isGridMode: true, isReadonly: isReadOnly })

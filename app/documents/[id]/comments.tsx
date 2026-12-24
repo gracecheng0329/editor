@@ -3,7 +3,7 @@
 import { ArrowUpRight, Link2, MessageCircle, Send, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { type TLShape, type TLShapeId, useEditor, useValue } from 'tldraw'
+import { type TLEventInfo, type TLShape, type TLShapeId, useEditor, useValue } from 'tldraw'
 import { useCommentStream } from './comment-stream'
 import type { CommentAnchor, CommentThread, Point } from './comment-types'
 
@@ -45,8 +45,18 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
    const [activeThread, setActiveThread] = useState<string | null>(null)
    const [anchorMode, setAnchorMode] = useState<'world' | 'object'>('world')
    const [isBusy, setIsBusy] = useState(false)
+   const [pendingClickPoint, setPendingClickPoint] = useState<Point | null>(null)
    const latestWorldPoints = useRef(new Map<string, Point>())
    const sentAnchorPoints = useRef(new Map<string, string>())
+   const clickSequence = useRef<{ count: number; time: number; x: number; y: number } | null>(
+      null,
+   )
+   // Mirrors ClickManager's separate _clickScreenPoint: updated on both pointer_down
+   // and pointer_up, read only by the pointer_move drag-cancel check below. Kept apart
+   // from clickSequence's x/y (ClickManager's _previousScreenPoint equivalent), which a
+   // subsequent pointer_down's multi-click-distance check must compare against this
+   // click's press position, not wherever the pointer happened to release.
+   const dragCancelPoint = useRef<{ x: number; y: number } | null>(null)
    const selectedShape = selection.length === 1 ? selection[0] : null
    const threads = data?.threads ?? []
    useEffect(() => {
@@ -128,6 +138,116 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
       }, 180)
       return () => window.clearTimeout(timer)
    }, [data?.canWrite, documentId, editor, shapesById, shareToken, threads])
+   useEffect(() => {
+      if (!data?.canWrite) return
+      const handleEvent = (info: TLEventInfo) => {
+         if (info.type !== 'pointer') return
+         if (info.name === 'pointer_move') {
+            const dragFrom = dragCancelPoint.current
+            if (dragFrom === null) return
+            // Mirrors ClickManager.handlePointerEvent's pointer_move case: cancel the
+            // in-progress click sequence once movement since the last pointer_down
+            // exceeds the (coarse-pointer-aware) drag-distance threshold.
+            const threshold = editor.getInstanceState().isCoarsePointer
+               ? editor.options.coarseDragDistanceSquared
+               : editor.options.dragDistanceSquared
+            const dist2 = (info.point.x - dragFrom.x) ** 2 + (info.point.y - dragFrom.y) ** 2
+            if (dist2 > threshold) clickSequence.current = null
+            return
+         }
+         if (info.name === 'pointer_up') {
+            // Mirrors ClickManager.handlePointerEvent's pointer_up case: refresh the
+            // drag-cancel reference so a subsequent pointer_move's check compares
+            // against where the pointer was actually released, not a potentially
+            // stale pointer_down position. clickSequence.current is untouched here —
+            // it must keep tracking this click's *press* position for the next
+            // pointer_down's multi-click-distance check.
+            if (dragCancelPoint.current !== null) {
+               dragCancelPoint.current = { x: info.point.x, y: info.point.y }
+            }
+            return
+         }
+         if (info.name !== 'pointer_down') return
+         if (info.target !== 'canvas' && info.target !== 'shape') {
+            // A stray click on UI chrome (handle/selection/overlay) breaks any
+            // in-progress click-counting sequence instead of leaving stale state
+            // for the next click to be compared against.
+            clickSequence.current = null
+            dragCancelPoint.current = null
+            return
+         }
+         if (info.button !== 0) {
+            // Middle- and right-clicks never reach here as 'pointer_down': tldraw's
+            // Editor.dispatch renames info.name to 'middle_click'/'right_click' for
+            // those buttons before emitting, so the name check above already filters
+            // them out. What does still arrive as 'pointer_down' with button !== 0 is
+            // a stylus-eraser tap (button 5) or an exotic browser back/forward button
+            // (3/4) — those must not advance or satisfy the triple-click sequence.
+            clickSequence.current = null
+            dragCancelPoint.current = null
+            return
+         }
+         if (editor.getEditingShapeId() !== null) {
+            // While any shape's text is being edited, every pointer_down in that
+            // session (even target: 'shape' ones) belongs to the text editor's own
+            // cursor/selection handling, not to our triple-click detector — a triple
+            // click to select a line of text must not be hijacked into reopening comments.
+            clickSequence.current = null
+            dragCancelPoint.current = null
+            return
+         }
+         if (editor.getCurrentToolId() !== 'select') {
+            // A click while another tool is active (e.g. the user switched to draw
+            // and back) must not resume a sequence counted before the tool switch.
+            clickSequence.current = null
+            dragCancelPoint.current = null
+            return
+         }
+         dragCancelPoint.current = { x: info.point.x, y: info.point.y }
+         const now = Date.now()
+         const prev = clickSequence.current
+         let count = 1
+         if (prev !== null) {
+            const windowMs =
+               prev.count === 1
+                  ? editor.options.doubleClickDurationMs
+                  : editor.options.multiClickDurationMs
+            const withinWindow = now - prev.time <= windowMs
+            // 40px mirrors tldraw's own ClickManager click-distance tolerance
+            const withinDistance =
+               (info.point.x - prev.x) ** 2 + (info.point.y - prev.y) ** 2 <= 40 ** 2
+            if (withinWindow && withinDistance) count = prev.count + 1
+         }
+         if (count >= 3) {
+            clickSequence.current = null
+            // A real single click only selects a locked shape when the app has opted
+            // into editor.options.selectLockedShapes (see tldraw's SelectTool Idle
+            // state) — a path this app doesn't take. Falling through to the
+            // world-anchor branch for a locked shape keeps triple-click from reaching
+            // a shape no ordinary click could select.
+            if (
+               info.target === 'shape' &&
+               (editor.options.selectLockedShapes || !info.shape.isLocked)
+            ) {
+               editor.select(info.shape.id)
+               setAnchorMode('object')
+               setPendingClickPoint(null)
+            } else {
+               const page = editor.screenToPage(info.point)
+               setPendingClickPoint({ x: page.x, y: page.y })
+               setAnchorMode('world')
+            }
+            setActiveThread(null)
+            setIsOpen(true)
+            return
+         }
+         clickSequence.current = { count, time: now, x: info.point.x, y: info.point.y }
+      }
+      editor.on('event', handleEvent)
+      return () => {
+         editor.off('event', handleEvent)
+      }
+   }, [editor, data?.canWrite])
    const newAnchor = () => {
       if (anchorMode === 'object') {
          if (!selectedShape) return null
@@ -142,7 +262,7 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
             world,
          }
       }
-      const point = editor.getViewportPageBounds().center
+      const point = pendingClickPoint ?? editor.getViewportPageBounds().center
       return { type: 'world', x: point.x, y: point.y }
    }
    const submit = async (event: React.FormEvent) => {
@@ -186,6 +306,7 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
          setDraft('')
          setMentions([])
          setActiveThread(result.id)
+         setPendingClickPoint(null)
          await reload()
       } catch {
          setError('留言沒有送出，請確認連線後重試。')
@@ -237,7 +358,10 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
             className={`icon-button ${isOpen ? 'is-active' : ''}`}
             aria-label='留言討論'
             aria-pressed={isOpen}
-            onClick={() => setIsOpen((value) => !value)}
+            onClick={() => {
+               setIsOpen((value) => !value)
+               setPendingClickPoint(null)
+            }}
          >
             <MessageCircle size={19} strokeWidth={1.75} />
          </button>
@@ -273,7 +397,10 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
                               type='button'
                               className='icon-button'
                               aria-label='關閉留言面板'
-                              onClick={() => setIsOpen(false)}
+                              onClick={() => {
+                                 setIsOpen(false)
+                                 setPendingClickPoint(null)
+                              }}
                            >
                               <X size={18} />
                            </button>
@@ -391,10 +518,18 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
                                        ? '回覆討論串'
                                        : anchorMode === 'object' && selectedShape
                                          ? '在選取物件上新增討論'
-                                         : '在目前畫面中心新增討論'}
+                                         : anchorMode === 'world' && pendingClickPoint !== null
+                                           ? '在點擊位置新增討論'
+                                           : '在目前畫面中心新增討論'}
                                  </span>
                                  {activeThread && (
-                                    <button type='button' onClick={() => setActiveThread(null)}>
+                                    <button
+                                       type='button'
+                                       onClick={() => {
+                                          setActiveThread(null)
+                                          setPendingClickPoint(null)
+                                       }}
+                                    >
                                        新增討論
                                     </button>
                                  )}
@@ -405,9 +540,10 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
                                     <select
                                        aria-label='討論位置'
                                        value={anchorMode}
-                                       onChange={(event) =>
+                                       onChange={(event) => {
                                           setAnchorMode(event.target.value as 'world' | 'object')
-                                       }
+                                          setPendingClickPoint(null)
+                                       }}
                                     >
                                        <option value='world'>目前畫面中心</option>
                                        <option value='object' disabled={!selectedShape}>
