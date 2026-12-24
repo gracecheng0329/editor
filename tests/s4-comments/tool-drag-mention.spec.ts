@@ -80,6 +80,43 @@ test('place a comment with the tool, mention a person, then drag the pin', async
       // A drag moves the pin without opening its thread.
       await expect(dialog).toHaveCount(0)
 
+      // An open popover travels with its pin while the pin is still held.
+      await page.getByRole('button', { name: '開啟討論串 1' }).click()
+      const popoverBefore = await dialog.boundingBox()
+      const held = await page.getByRole('button', { name: '開啟討論串 1' }).boundingBox()
+      if (!popoverBefore || !held) throw new Error('Pin or popover is not visible')
+      await page.mouse.move(held.x + held.width / 2, held.y + held.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(held.x + held.width / 2 - 60, held.y + held.height / 2 + 40, {
+         steps: 6,
+      })
+      await expect
+         .poll(async () => (await dialog.boundingBox())?.x)
+         .toBeCloseTo(popoverBefore.x - 60, 0)
+      // Put it back so the checks below keep their positions.
+      await page.mouse.move(held.x + held.width / 2, held.y + held.height / 2, { steps: 6 })
+      await page.mouse.up()
+      await page.getByRole('button', { name: '關閉討論串' }).click()
+
+      // The same account has the same colour in the collaborator list and on its comments.
+      const other = await browser.newContext()
+      await other.addCookies(editor.browserCookies().map((cookie) => ({ ...cookie, url: origin })))
+      const otherPage = await other.newPage()
+      await otherPage.goto(`/documents/${id}`)
+      const presence = page.locator('.workspace-collaborators li[title="Pin editor"]')
+      await expect(presence).toBeVisible()
+      await otherPage.getByRole('button', { name: '開啟討論串 1' }).click()
+      await otherPage.getByLabel('留言內容').fill('on it')
+      await otherPage.keyboard.press('Enter')
+      await page.getByRole('button', { name: '開啟討論串 1' }).click()
+      const reply = dialog.locator('.comment-message').filter({ hasText: 'on it' })
+      const colour = (element: Element) => getComputedStyle(element).backgroundColor
+      expect(await reply.locator('.comment-avatar').evaluate(colour)).toBe(
+         await presence.evaluate(colour),
+      )
+      await page.getByRole('button', { name: '關閉討論串' }).click()
+      await other.close()
+
       // A refused move says so even with nothing open, and the pin goes back.
       await page.route('**/anchor', (route) => route.fulfill({ status: 503, body: '{}' }))
       await page.mouse.move(x + 150, y + 90)

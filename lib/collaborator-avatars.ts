@@ -9,6 +9,15 @@ export const COLLABORATOR_COLORS = [
    '#7e22ce',
 ]
 
+/** One colour per account, shared by canvas presence and comments. */
+export const collaboratorColor = (userId: string) => {
+   const hash = Array.from(userId).reduce(
+      (total, char) => (total * 31 + char.charCodeAt(0)) >>> 0,
+      0,
+   )
+   return COLLABORATOR_COLORS[hash % COLLABORATOR_COLORS.length]
+}
+
 /**
  * Peers keep their canvas cursor color unless an earlier peer with the same initial has it.
  * Colors are claimed in list order: tldraw lists peers by user id, which survives reconnects,

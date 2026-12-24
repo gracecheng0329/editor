@@ -225,6 +225,10 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
          '無法變更討論狀態',
       )
    }
+   // The pin and its popover are both drawn from `moving`, so they travel together.
+   const dragThread = (thread: CommentThread, client: Point) => {
+      if (!isBusy) setMoving({ id: thread.id, page: editor.screenToPage(client) })
+   }
    const moveThread = async (thread: CommentThread, client: Point) => {
       if (isBusy) return
       const page = editor.screenToPage(client)
@@ -346,7 +350,9 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
                            position={overlayPoint(editor, pagePoint(thread))}
                            isSelected={openedThread?.id === thread.id}
                            onOpen={() => openThread(thread)}
-                           onMove={(client) => void moveThread(thread, client)}
+                           onDrag={(client) => dragThread(thread, client)}
+                           onDrop={(client) => void moveThread(thread, client)}
+                           onDragCancel={() => setMoving(null)}
                         />
                      ))}
                      {target?.kind === 'draft' && openedPage && (
