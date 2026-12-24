@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { assignCollaboratorAvatars, COLLABORATOR_COLORS } from '../lib/collaborator-avatars.ts'
+import {
+   assignCollaboratorAvatars,
+   COLLABORATOR_COLORS,
+   collaboratorColor,
+} from '../lib/collaborator-avatars.ts'
 
 const [first, second] = COLLABORATOR_COLORS
 
@@ -47,4 +51,9 @@ test('keeps colors when a reconnect gives a peer a new presence id', () => {
       assignCollaboratorAvatars(after).map((avatar) => avatar.color),
       assignCollaboratorAvatars(before).map((avatar) => avatar.color),
    )
+})
+
+test('gives an account one stable palette color', () => {
+   assert.equal(collaboratorColor('a'), COLLABORATOR_COLORS['a'.charCodeAt(0) % 6])
+   assert.equal(collaboratorColor('ab'), COLLABORATOR_COLORS[(97 * 31 + 98) % 6])
 })

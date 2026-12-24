@@ -230,7 +230,8 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
       if (!isBusy) setMoving({ id: thread.id, page: editor.screenToPage(client) })
    }
    const moveThread = async (thread: CommentThread, client: Point) => {
-      if (isBusy) return
+      // A request can start mid-drag; put the pin back instead of leaving it unsaved.
+      if (isBusy) return setMoving(null)
       const page = editor.screenToPage(client)
       setMoving({ id: thread.id, page })
       // The old object's last position must not be replayed onto the new anchor.

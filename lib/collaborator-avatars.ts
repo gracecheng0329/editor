@@ -9,7 +9,10 @@ export const COLLABORATOR_COLORS = [
    '#7e22ce',
 ]
 
-/** One colour per account, shared by canvas presence and comments. */
+/**
+ * An account's base colour, shared by canvas presence and comments. The online list may still
+ * recolour one of two peers that would otherwise look identical.
+ */
 export const collaboratorColor = (userId: string) => {
    const hash = Array.from(userId).reduce(
       (total, char) => (total * 31 + char.charCodeAt(0)) >>> 0,
