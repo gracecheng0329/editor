@@ -13,6 +13,7 @@ import {
    Command,
    Eraser,
    Eye,
+   FileText,
    GitBranch,
    Hand,
    Highlighter,
@@ -39,7 +40,6 @@ import {
    Undo2,
    Users,
    X,
-   FileText,
 } from 'lucide-react'
 import Link from 'next/link'
 import {
@@ -61,6 +61,7 @@ import {
    track,
    useEditor,
 } from 'tldraw'
+import { COMMENT_TOOL_EVENT } from '@/app/documents/[id]/comment-anchor'
 import { assignCollaboratorAvatars } from '@/lib/collaborator-avatars'
 import {
    type ArchitectureNode,
@@ -411,6 +412,10 @@ const WorkspaceChromeContent = ({
             editor.deleteShapes(editor.getSelectedShapeIds())
          }
          if (event.key.toLowerCase() === 'c') {
+            if (remote) {
+               window.dispatchEvent(new Event(COMMENT_TOOL_EVENT))
+               return
+            }
             setPanel('comments')
             setActiveThread(null)
          }
@@ -782,6 +787,10 @@ const WorkspaceChromeContent = ({
                   <button
                      type='button'
                      onClick={() => {
+                        if (remote) {
+                           window.dispatchEvent(new Event(COMMENT_TOOL_EVENT))
+                           return
+                        }
                         setPanel('comments')
                         setActiveThread(null)
                      }}
@@ -1268,15 +1277,19 @@ const WorkspaceChromeContent = ({
                   </button>
                ))}
                <span className='divider' />
-               <IconButton
-                  icon={MessageCircle}
-                  label='新增留言 C'
-                  active={panel === 'comments'}
-                  onClick={() => {
-                     setPanel('comments')
-                     setActiveThread(null)
-                  }}
-               />
+               {remote ? (
+                  <span className='comment-tool-slot' />
+               ) : (
+                  <IconButton
+                     icon={MessageCircle}
+                     label='新增留言 C'
+                     active={panel === 'comments'}
+                     onClick={() => {
+                        setPanel('comments')
+                        setActiveThread(null)
+                     }}
+                  />
+               )}
                <IconButton
                   icon={Plus}
                   label='更多架構元件'
@@ -1508,8 +1521,8 @@ const WorkspaceChromeContent = ({
                title='還原版本'
                message={
                   '還原「' +
-                     restoreTarget.name +
-                     '」將以此版本取代目前畫布。系統會先保存還原前快照，協作者會切換至新畫布。要繼續嗎？'
+                  restoreTarget.name +
+                  '」將以此版本取代目前畫布。系統會先保存還原前快照，協作者會切換至新畫布。要繼續嗎？'
                }
                confirmLabel='還原'
                onCancel={() => setRestoreTarget(null)}

@@ -134,10 +134,12 @@ test('formal discussion recovers failed connection and missed messages, then cle
       ).toBe(201)
       await context.setOffline(false)
       await expect(page.getByText(body, { exact: true })).toHaveCount(1, { timeout: 15_000 })
-      await expect(page.getByText('Persisted missed reply', { exact: true })).toHaveCount(1)
+      await page.locator('.thread-open').click()
+      const popover = page.getByRole('dialog', { name: '討論串' })
+      await expect(popover.getByText('Persisted missed reply', { exact: true })).toHaveCount(1)
       await page.getByRole('button', { name: '重新連線留言' }).click()
       await expect(page.getByText('即時更新已連線')).toBeVisible()
-      await expect(page.getByText(body, { exact: true })).toHaveCount(1)
+      await expect(popover.getByText(body, { exact: true })).toHaveCount(1)
       await ownerContext.addCookies(
          owner.browserCookies().map((cookie) => ({ ...cookie, url: origin })),
       )
@@ -322,6 +324,7 @@ test('delayed authoritative reads and repeated notifications cannot roll discuss
       await page.getByRole('button', { name: '留言討論' }).click()
       await expect(page.getByText('Original content', { exact: true })).toBeVisible()
       await expect(page.getByText('即時更新已連線')).toBeVisible()
+      await page.locator('.thread-open').click()
       let captured = () => {}
       const capturedRead = new Promise<void>((resolve) => {
          captured = resolve

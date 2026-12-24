@@ -16,6 +16,10 @@ export type CommentAnchor =
         world: Point
         exists: boolean
      }
+/** An anchor as the client submits it; the server owns `exists`. */
+export type NewCommentAnchor =
+   | { type: 'world'; x: number; y: number }
+   | { type: 'object'; objectId: string; offset: Point; world: Point }
 export type CommentThread = {
    id: string
    revision: number

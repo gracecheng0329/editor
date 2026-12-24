@@ -259,14 +259,15 @@ test('separate document pages receive and persist a real shared discussion', asy
       await viewerPage.getByRole('button', { name: '留言討論' }).click()
       await expect(ownerPage.getByText('即時更新已連線')).toBeVisible()
       await expect(viewerPage.getByText('即時更新已連線')).toBeVisible()
-      await expect(ownerPage.getByLabel('留言內容')).toBeVisible()
-      await expect(viewerPage.getByLabel('留言內容')).toBeVisible()
-
+      const startComment = async (page: typeof ownerPage) => {
+         await page.getByRole('button', { name: '新增留言 C' }).click()
+         await page.mouse.click(500, 420)
+      }
       const firstMessage = `owner thread ${crypto.randomUUID()}`
       const replyMessage = `viewer reply ${crypto.randomUUID()}`
-      await ownerPage.getByLabel('討論位置').selectOption('world')
-      await ownerPage.getByLabel('提及參與者').selectOption(viewer.id)
-      await ownerPage.getByLabel('留言內容').fill(firstMessage)
+      await startComment(ownerPage)
+      await ownerPage.getByLabel('留言內容').fill(`${firstMessage} @Discussion`)
+      await ownerPage.getByRole('option', { name: /Discussion viewer/ }).click()
       const firstPost = ownerPage.waitForResponse(
          (response) =>
             new URL(response.url()).pathname === `/api/documents/${document.id}/comments` &&
@@ -275,25 +276,29 @@ test('separate document pages receive and persist a real shared discussion', asy
       await ownerPage.getByRole('button', { name: '送出留言' }).click()
       const firstPostResponse = await firstPost
       expect(firstPostResponse.status(), await firstPostResponse.text()).toBe(201)
-      await expect(ownerPage.getByText(firstMessage)).toBeVisible()
-      await expect(viewerPage.getByText(firstMessage)).toBeVisible()
+      const ownerThread = ownerPage.getByRole('dialog', { name: '討論串' })
+      await expect(ownerThread.getByText(firstMessage)).toBeVisible()
 
-      await expect(viewerPage.getByTitle(viewer.id)).toHaveText('@Discussion viewer')
+      const viewerCard = viewerPage.locator('.thread-card')
+      await viewerCard.locator('.thread-open').click()
+      const viewerThread = viewerPage.getByRole('dialog', { name: '討論串' })
+      await expect(viewerThread.getByText(firstMessage)).toBeVisible()
+      await expect(viewerThread.getByTitle(viewer.id)).toHaveText('@Discussion viewer')
       await expect(viewerPage.getByRole('button', { name: '解決討論', exact: true })).toHaveCount(0)
-      await ownerPage.getByRole('button', { name: '解決討論', exact: true }).click()
-      await expect(viewerPage.getByText('已解決', { exact: true })).toBeVisible()
-      await ownerPage.getByRole('button', { name: '重新開啟討論' }).click()
-      await expect(viewerPage.getByText('討論中', { exact: true })).toBeVisible()
-      await viewerPage.getByRole('button', { name: '回覆' }).click()
-      await viewerPage.getByLabel('留言內容').fill(replyMessage)
-      await viewerPage.getByRole('button', { name: '送出留言' }).click()
-      await expect(viewerPage.getByText(replyMessage)).toBeVisible()
-      await expect(ownerPage.getByText(replyMessage)).toBeVisible()
+      await ownerThread.getByRole('button', { name: '解決討論', exact: true }).click()
+      await expect(viewerThread.getByText('已解決', { exact: true })).toBeVisible()
+      await ownerThread.getByRole('button', { name: '重新開啟討論' }).click()
+      await expect(viewerThread.getByText('討論中', { exact: true })).toBeVisible()
+      await viewerThread.getByLabel('留言內容').fill(replyMessage)
+      await viewerThread.getByRole('button', { name: '送出留言' }).click()
+      await expect(viewerThread.getByText(replyMessage)).toBeVisible()
+      await expect(ownerThread.getByText(replyMessage)).toBeVisible()
 
       await anonymousPage.goto(`/share#${shareToken}`)
       await expect(anonymousPage.getByLabel('分享畫布')).toBeVisible()
       await anonymousPage.getByRole('button', { name: '留言討論' }).click()
       await expect(anonymousPage.getByText(firstMessage)).toBeVisible()
+      await anonymousPage.locator('.thread-open').click()
       await expect(anonymousPage.getByText(replyMessage)).toBeVisible()
       await expect(anonymousPage.getByLabel('留言內容')).toHaveCount(0)
 
@@ -301,6 +306,7 @@ test('separate document pages receive and persist a real shared discussion', asy
       await expect(ownerPage.getByLabel('文件畫布')).toBeVisible()
       await ownerPage.getByRole('button', { name: '留言討論' }).click()
       await expect(ownerPage.getByText(firstMessage)).toBeVisible()
+      await ownerPage.locator('.thread-open').click()
       await expect(ownerPage.getByText(replyMessage)).toBeVisible()
       const stored = await request.get(`/api/documents/${document.id}/comments`, {
          headers: owner.headers,
