@@ -77,11 +77,15 @@ test('place a comment with the tool, mention a person, then drag the pin', async
       await page.mouse.move(x + 150, y + 90, { steps: 8 })
       await page.mouse.up()
       await expect.poll(async () => (await stored())[0].anchor.x).toBeGreaterThan(before.anchor.x)
-      // A drag moves the pin without opening its thread.
+      // A drag moves the pin without opening its thread or the list.
       await expect(dialog).toHaveCount(0)
+      const panel = page.getByRole('complementary', { name: '留言面板' })
+      await expect(panel).toHaveCount(0)
 
       // An open popover travels with its pin while the pin is still held.
       await page.getByRole('button', { name: '開啟討論串 1' }).click()
+      // A click on the pin brings up the list too, with that thread marked.
+      await expect(panel.locator('.thread-card.selected')).toContainText('#1')
       // The pin ignores drags until the previous move has reloaded.
       await expect(dialog.getByRole('button', { name: '解決討論' })).toBeEnabled()
       const popoverBefore = await dialog.boundingBox()
@@ -168,6 +172,20 @@ test('place a comment with the tool, mention a person, then drag the pin', async
       expect(Math.hypot(moved.x - box.x - 150, moved.y - box.y - 90)).toBeLessThan(10)
       await page.getByRole('button', { name: '開啟討論串 1' }).click()
       await expect(dialog).toBeVisible()
+
+      // A pin where the list opens stays reachable after it is clicked.
+      await page.getByRole('button', { name: '關閉討論串' }).click()
+      await page.getByRole('button', { name: '關閉留言面板' }).click()
+      await tool.click()
+      await page.mouse.click(1150, 300)
+      await page.getByLabel('留言內容').fill('by the edge')
+      await page.keyboard.press('Enter')
+      await expect(dialog).toBeVisible()
+      await page.getByRole('button', { name: '關閉討論串' }).click()
+      const edgePin = page.getByRole('button', { name: '開啟討論串 2' })
+      await edgePin.click()
+      await expect(panel).toBeVisible()
+      await edgePin.click({ trial: true, timeout: 5_000 })
    } finally {
       await context.close()
       await editor.cleanup()

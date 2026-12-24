@@ -248,6 +248,7 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
    const openThread = (thread: CommentThread) => {
       setError('')
       setIsPlacing(false)
+      setIsPanelOpen(true)
       setTarget({ kind: 'thread', id: thread.id, key: ++draftKey.current })
       const { anchor } = thread
       if (anchor.type === 'object' && shapeIds.has(anchor.objectId)) {
@@ -256,7 +257,9 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
          return
       }
       const page = anchorPagePoint(editor, anchor, latestPoints.current.get(thread.id))
-      if (!editor.getViewportPageBounds().containsPoint(page))
+      const isUnderPanel =
+         overlayPoint(editor, page).x > editor.getViewportScreenBounds().w - POPOVER.panel
+      if (isUnderPanel || !editor.getViewportPageBounds().containsPoint(page))
          editor.centerOnPoint(page, { animation: { duration: 200 } })
    }
 
