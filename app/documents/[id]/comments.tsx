@@ -19,6 +19,10 @@ type DocumentCommentsProps = {
    shareToken: string
    userName?: string
 }
+type StatusChange = Pick<CommentThread, 'id' | 'status'> & {
+   /** The list read before the server accepted the change; absent while the write is under way. */
+   staleData?: unknown
+}
 type CommentTarget =
    // `key` survives a draft becoming a thread, so the composer stays mounted.
    | { kind: 'thread'; id: string; key: number }
@@ -40,16 +44,20 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
    const [target, setTarget] = useState<CommentTarget | null>(null)
    const [isBusy, setIsBusy] = useState(false)
    const [moving, setMoving] = useState<{ id: string; page: Point } | null>(null)
-   // Shown while the write and the read after it are under way; a refused write drops it.
-   const [resolving, setResolving] = useState<Pick<CommentThread, 'id' | 'status'> | null>(null)
+   // Shown from the click until a read made after the write arrives; a refused write drops it.
+   const [statusChange, setStatusChange] = useState<StatusChange | null>(null)
+   const latestData = useRef(data)
+   latestData.current = data
    const [overlayRoot, setOverlayRoot] = useState<HTMLElement | null>(null)
    const [toolSlot, setToolSlot] = useState<Element | null>(null)
    const latestPoints = useRef(new Map<string, Point>())
    const sentAnchorPoints = useRef(new Map<string, string>())
    const draftKey = useRef(0)
    const drafts = useRef(new Map<string, CommentDraft>())
+   const pending =
+      statusChange?.staleData === undefined || statusChange.staleData === data ? statusChange : null
    const threads = (data?.threads ?? []).map((thread) =>
-      thread.id === resolving?.id ? { ...thread, status: resolving.status } : thread,
+      thread.id === pending?.id ? { ...thread, status: pending.status } : thread,
    )
    const canWrite = data?.canWrite ?? false
    const base = `/api/documents/${encodeURIComponent(documentId)}/comments`
@@ -173,7 +181,13 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
       return () => window.clearTimeout(timer)
    }, [base, data, editor, shapes, shareToken])
 
-   const send = async (url: string, method: 'POST' | 'PATCH', body: object, failure: string) => {
+   const send = async (
+      url: string,
+      method: 'POST' | 'PATCH',
+      body: object,
+      failure: string,
+      onAccepted?: () => void,
+   ) => {
       setIsBusy(true)
       setError('')
       try {
@@ -191,6 +205,7 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
             return null
          }
          const result = (await response.json()) as { id: string }
+         onAccepted?.()
          await reload()
          return result
       } catch {
@@ -222,15 +237,19 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
    }
    const toggleStatus = async (thread: CommentThread) => {
       if (isBusy) return
-      const status = thread.status === 'open' ? 'resolved' : 'open'
-      setResolving({ id: thread.id, status })
-      await send(
+      const change: StatusChange = {
+         id: thread.id,
+         status: thread.status === 'open' ? 'resolved' : 'open',
+      }
+      setStatusChange(change)
+      const result = await send(
          `${base}/threads/${encodeURIComponent(thread.id)}`,
          'PATCH',
-         { status },
+         { status: change.status },
          '無法變更討論狀態',
+         () => setStatusChange({ ...change, staleData: latestData.current }),
       )
-      setResolving(null)
+      if (!result) setStatusChange(null)
    }
    // The pin and its popover are both drawn from `moving`, so they travel together.
    const dragThread = (thread: CommentThread, client: Point) => {
@@ -268,6 +287,11 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
          editor.centerOnPoint(page, { animation: { duration: 200 } })
    }
 
+   // A second click on the open thread's pin closes it; the list stays.
+   const handlePinOpen = (thread: CommentThread) => {
+      if (openedThread?.id === thread.id) setTarget(null)
+      else openThread(thread)
+   }
    const draftId = target?.kind === 'thread' ? target.id : 'new'
    const handleDraftChange = useCallback(
       (draft: CommentDraft) => {
@@ -358,9 +382,7 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
                            number={threads.length - index}
                            position={overlayPoint(editor, pagePoint(thread))}
                            isSelected={openedThread?.id === thread.id}
-                           onOpen={() =>
-                              openedThread?.id === thread.id ? setTarget(null) : openThread(thread)
-                           }
+                           onOpen={() => handlePinOpen(thread)}
                            onDrag={(client) => dragThread(thread, client)}
                            onDrop={(client) => void moveThread(thread, client)}
                            onDragCancel={() => setMoving(null)}
@@ -383,7 +405,7 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
                         position={popoverPosition(openedPage)}
                         isBusy={isBusy}
                         error={error}
-                        onToggleStatus={toggleStatus}
+                        onToggleStatus={(thread) => void toggleStatus(thread)}
                         onClose={() => setTarget(null)}
                      >
                         {canWrite ? (
@@ -417,7 +439,7 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
                         canWrite={canWrite}
                         onReconnect={reconnect}
                         onOpen={openThread}
-                        onToggleStatus={toggleStatus}
+                        onToggleStatus={(thread) => void toggleStatus(thread)}
                         onClose={() => setIsPanelOpen(false)}
                      />
                   )}

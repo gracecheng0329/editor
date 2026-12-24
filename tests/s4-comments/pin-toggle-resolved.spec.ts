@@ -80,8 +80,8 @@ test('a pin toggles its thread without zooming, and the list keeps to open threa
 
       // The card leaves on the click, while the server has yet to answer.
       let release = () => {}
-      const gate = new Promise<void>((resolve) => {
-         release = resolve
+      const gate = new Promise<void>((done) => {
+         release = done
       })
       await page.route('**/comments/threads/*', async (route) => {
          await gate
@@ -90,10 +90,18 @@ test('a pin toggles its thread without zooming, and the list keeps to open threa
       await resolve.click()
       await expect(panel.locator('.thread-card')).toHaveCount(1)
       await expect(dialog.getByText('已解決', { exact: true })).toBeVisible()
+      // An accepted change stays, even when the read that follows it fails.
+      await page.route('**/api/documents/*/comments', (route) =>
+         route.request().method() === 'GET'
+            ? route.fulfill({ status: 503, body: '{}' })
+            : route.continue(),
+      )
       release()
       await expect(dialog.getByRole('button', { name: '重新開啟討論' })).toBeEnabled()
-      await page.unroute('**/comments/threads/*')
+      await expect(panel.getByRole('alert')).toContainText('無法載入討論')
       await expect(panel.locator('.thread-card')).toHaveCount(1)
+      await page.unroute('**/api/documents/*/comments')
+      await page.unroute('**/comments/threads/*')
       await expect(panel.locator('.thread-card')).toContainText('on the canvas')
       await panel.getByRole('button', { name: '篩選留言' }).click()
       await panel.getByRole('button', { name: '已解決' }).click()
