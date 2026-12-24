@@ -61,8 +61,8 @@ import {
    track,
    useEditor,
 } from 'tldraw'
-import { COMMENT_TOOL_EVENT } from '@/app/documents/[id]/comment-anchor'
 import { assignCollaboratorAvatars } from '@/lib/collaborator-avatars'
+import { COMMENT_TOOL_EVENT } from '@/lib/comment-tool'
 import {
    type ArchitectureNode,
    architectureShapeUtils,

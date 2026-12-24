@@ -3,10 +3,17 @@
 import { ArrowUp, AtSign, Smile } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import { CommentAvatar } from './comment-avatar'
 
 type Person = { id: string; name: string }
+export type CommentDraft = { text: string; picked: Person[] }
 type CommentComposerProps = {
    participants: Person[]
+   /** The reader's own name; unknown for a share-link viewer. */
+   userName?: string
+   /** Kept by the parent, so closing the popover does not discard unsent text. */
+   savedDraft?: CommentDraft
+   onDraftChange: (draft: CommentDraft) => void
    placeholder: string
    isBusy: boolean
    /** Resolves true once the message is saved, so the draft can be cleared. */
@@ -17,19 +24,38 @@ type MentionQuery = { start: number; text: string }
 const EMOJIS = ['👍', '🎉', '❤️', '😄', '🤔', '👀', '✅', '🙏']
 const MAX_MENTIONS = 20
 
-const mentionQueryAt = (value: string, caret: number): MentionQuery | null => {
-   const match = /(?:^|\s)@([^\s@]*)$/.exec(value.slice(0, caret))
-   return match ? { start: caret - match[1].length - 1, text: match[1] } : null
+/** The filter typed after the "@" that the mention button inserted at `start`. */
+const mentionQueryAt = (value: string, start: number, caret: number): MentionQuery | null => {
+   if (value[start] !== '@' || caret <= start) return null
+   const text = value.slice(start + 1, caret)
+   return /[@\n]/.test(text) ? null : { start, text }
+}
+
+/** A mention only counts while its "@name" is still in the text, longest names first. */
+const mentionedIds = (body: string, picked: Person[]) => {
+   let rest = body
+   return [...picked]
+      .sort((a, b) => b.name.length - a.name.length)
+      .filter((person) => {
+         const found = rest.includes(`@${person.name}`)
+         rest = rest.replace(`@${person.name}`, '')
+         return found
+      })
+      .map((person) => person.id)
+      .slice(0, MAX_MENTIONS)
 }
 
 export const CommentComposer = ({
    participants,
+   userName,
+   savedDraft,
+   onDraftChange,
    placeholder,
    isBusy,
    onSubmit,
 }: CommentComposerProps) => {
-   const [draft, setDraft] = useState('')
-   const [picked, setPicked] = useState<Person[]>([])
+   const [draft, setDraft] = useState(savedDraft?.text ?? '')
+   const [picked, setPicked] = useState<Person[]>(savedDraft?.picked ?? [])
    const [query, setQuery] = useState<MentionQuery | null>(null)
    const [highlight, setHighlight] = useState(0)
    const [isEmojiOpen, setIsEmojiOpen] = useState(false)
@@ -39,8 +65,12 @@ export const CommentComposer = ({
            person.name.toLowerCase().includes(query.text.toLowerCase()),
         )
       : []
+   // Once the typed text has a space and matches nobody, it is ordinary text again.
+   const isListOpen = query !== null && (matches.length > 0 || !/\s/.test(query.text))
+   const self = participants.find((person) => person.name === userName)
 
    useEffect(() => textarea.current?.focus(), [])
+   useEffect(() => onDraftChange({ text: draft, picked }), [draft, picked, onDraftChange])
 
    const insert = (text: string, from: number, to: number) => {
       // The caret must be placed before the next keystroke, so render synchronously.
@@ -58,7 +88,7 @@ export const CommentComposer = ({
       setPicked((current) => [...current.filter((item) => item.id !== person.id), person])
       setQuery(null)
    }
-   const openMentions = () => {
+   const handleMentionButton = () => {
       const from = textarea.current?.selectionStart ?? draft.length
       const prefix = from > 0 && !/\s/.test(draft[from - 1]) ? ' @' : '@'
       insert(prefix, from, from)
@@ -68,16 +98,10 @@ export const CommentComposer = ({
    const submit = async () => {
       const body = draft.trim()
       if (!body || isBusy) return
-      // A mention only counts while its "@name" is still in the text.
-      const mentions = picked
-         .filter((person) => body.includes(`@${person.name}`))
-         .map((person) => person.id)
-         .slice(0, MAX_MENTIONS)
       const sent = draft
-      if (!(await onSubmit(body, mentions))) return
+      if (!(await onSubmit(body, mentionedIds(body, picked)))) return
       // Text typed while the request was in flight is a new draft; keep it.
       setDraft((current) => (current === sent ? '' : current))
-      setPicked([])
       setQuery(null)
    }
    const handleKeyDown = (event: React.KeyboardEvent) => {
@@ -96,7 +120,7 @@ export const CommentComposer = ({
             return
          }
       }
-      if (event.key === 'Escape' && (query || isEmojiOpen)) {
+      if (event.key === 'Escape' && (isListOpen || isEmojiOpen)) {
          event.stopPropagation()
          setQuery(null)
          setIsEmojiOpen(false)
@@ -116,6 +140,7 @@ export const CommentComposer = ({
             void submit()
          }}
       >
+         {userName && <CommentAvatar name={userName} id={self?.id} />}
          <textarea
             ref={textarea}
             aria-label='留言內容'
@@ -126,11 +151,15 @@ export const CommentComposer = ({
             onKeyDown={handleKeyDown}
             onChange={(event) => {
                setDraft(event.target.value)
-               setQuery(mentionQueryAt(event.target.value, event.target.selectionStart))
+               const { value, selectionStart } = event.target
+               // Typing "@" opens nothing; only the button does. Typing then filters.
+               setQuery(
+                  (current) => current && mentionQueryAt(value, current.start, selectionStart),
+               )
                setHighlight(0)
             }}
          />
-         {query && (
+         {isListOpen && (
             <div className='mention-list' role='listbox' aria-label='提及參與者'>
                {matches.map((person, index) => (
                   <button
@@ -179,7 +208,7 @@ export const CommentComposer = ({
                type='button'
                className='icon-button'
                aria-label='標記人名'
-               onClick={openMentions}
+               onClick={handleMentionButton}
             >
                <AtSign size={17} />
             </button>

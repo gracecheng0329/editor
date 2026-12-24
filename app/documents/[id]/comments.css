@@ -37,6 +37,25 @@
    background: #8653e8;
 }
 
+.comment-toast {
+   position: absolute;
+   left: 50%;
+   bottom: 100px;
+   transform: translateX(-50%);
+   padding: 10px 14px;
+   color: #a44153;
+}
+/* The reader's avatar sits beside the input box, in line with the message avatars. */
+.comment-popover .comment-composer:has(> .comment-avatar) {
+   position: relative;
+   margin-left: 54px;
+}
+.comment-popover .comment-composer > .comment-avatar {
+   position: absolute;
+   top: 10px;
+   left: -38px;
+}
+
 .comment-tool {
    width: 43px;
    height: 43px;

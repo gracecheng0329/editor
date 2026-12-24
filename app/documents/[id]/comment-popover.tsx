@@ -1,7 +1,7 @@
 'use client'
 
 import { CircleCheck, X } from 'lucide-react'
-import { Fragment } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { CommentAvatar } from './comment-avatar'
 import { CommentByline } from './comment-byline'
 import type { CommentMessage, CommentThread } from './comment-types'
@@ -60,8 +60,22 @@ export const CommentPopover = ({
    onClose,
    children,
 }: CommentPopoverProps) => {
+   const root = useRef<HTMLDivElement>(null)
+   // Read during the first render, before the composer takes focus.
+   const [opener] = useState(() => document.activeElement)
+   useEffect(() => {
+      const element = root.current
+      if (!element?.contains(document.activeElement)) element?.focus()
+      return () => {
+         const isFocusLost =
+            document.activeElement === document.body || element?.contains(document.activeElement)
+         if (isFocusLost && opener instanceof HTMLElement) opener.focus()
+      }
+   }, [opener])
    return (
       <div
+         ref={root}
+         tabIndex={-1}
          className='comment-popover floating-surface'
          role='dialog'
          aria-label={thread ? '討論串' : '新增留言'}

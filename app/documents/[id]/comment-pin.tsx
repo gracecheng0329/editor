@@ -28,9 +28,37 @@ export const CommentPin = ({
    const press = useRef<{ x: number; y: number; centre: Point } | null>(null)
    const wasDragged = useRef(false)
    const first = thread.messages[0]
-   const end = () => {
+   const handlePointerEnd = () => {
       press.current = null
       setDelta(null)
+   }
+   const handlePointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
+      wasDragged.current = false
+      if (event.button !== 0 || !thread.canResolve) return
+      const bounds = event.currentTarget.getBoundingClientRect()
+      press.current = {
+         x: event.clientX,
+         y: event.clientY,
+         centre: { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 },
+      }
+      event.currentTarget.setPointerCapture(event.pointerId)
+   }
+   const handlePointerMove = (event: React.PointerEvent) => {
+      const start = press.current
+      if (!start) return
+      const next = { x: event.clientX - start.x, y: event.clientY - start.y }
+      if (!delta && Math.hypot(next.x, next.y) <= DRAG_THRESHOLD) return
+      wasDragged.current = true
+      setDelta(next)
+   }
+   const handlePointerUp = (event: React.PointerEvent) => {
+      const start = press.current
+      if (start && wasDragged.current)
+         onMove({
+            x: start.centre.x + event.clientX - start.x,
+            y: start.centre.y + event.clientY - start.y,
+         })
+      handlePointerEnd()
    }
    return (
       <button
@@ -38,35 +66,10 @@ export const CommentPin = ({
          className={`comment-pin ${isSelected ? 'selected' : ''} ${thread.status === 'resolved' ? 'resolved' : ''} ${delta ? 'dragging' : ''}`}
          style={{ left: position.x + (delta?.x ?? 0), top: position.y + (delta?.y ?? 0) }}
          aria-label={`開啟討論串 ${number}`}
-         onPointerDown={(event) => {
-            wasDragged.current = false
-            if (event.button !== 0 || !thread.canResolve) return
-            const bounds = event.currentTarget.getBoundingClientRect()
-            press.current = {
-               x: event.clientX,
-               y: event.clientY,
-               centre: { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 },
-            }
-            event.currentTarget.setPointerCapture(event.pointerId)
-         }}
-         onPointerMove={(event) => {
-            const start = press.current
-            if (!start) return
-            const next = { x: event.clientX - start.x, y: event.clientY - start.y }
-            if (!delta && Math.hypot(next.x, next.y) <= DRAG_THRESHOLD) return
-            wasDragged.current = true
-            setDelta(next)
-         }}
-         onPointerUp={(event) => {
-            const start = press.current
-            if (start && wasDragged.current)
-               onMove({
-                  x: start.centre.x + event.clientX - start.x,
-                  y: start.centre.y + event.clientY - start.y,
-               })
-            end()
-         }}
-         onPointerCancel={end}
+         onPointerDown={handlePointerDown}
+         onPointerMove={handlePointerMove}
+         onPointerUp={handlePointerUp}
+         onPointerCancel={handlePointerEnd}
          onClick={() => {
             // The click that follows a drag must not also open the thread.
             if (!wasDragged.current) onOpen()

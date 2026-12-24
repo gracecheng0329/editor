@@ -266,7 +266,8 @@ test('separate document pages receive and persist a real shared discussion', asy
       const firstMessage = `owner thread ${crypto.randomUUID()}`
       const replyMessage = `viewer reply ${crypto.randomUUID()}`
       await startComment(ownerPage)
-      await ownerPage.getByLabel('留言內容').fill(`${firstMessage} @Discussion`)
+      await ownerPage.getByLabel('留言內容').fill(`${firstMessage} `)
+      await ownerPage.getByRole('button', { name: '標記人名' }).click()
       await ownerPage.getByRole('option', { name: /Discussion viewer/ }).click()
       const firstPost = ownerPage.waitForResponse(
          (response) =>

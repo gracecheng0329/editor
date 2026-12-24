@@ -1,10 +1,8 @@
 import type { Editor, TLShape, TLShapeId } from 'tldraw'
 import type { CommentAnchor, NewCommentAnchor, Point } from './comment-types'
 
-export const COMMENT_TOOL_EVENT = 'archly:comment-tool'
-
 /** Anchors to the object when one is given, otherwise to the fixed canvas position. */
-const anchorAt = (editor: Editor, page: Point, shape?: TLShape): NewCommentAnchor => {
+export const anchorAt = (editor: Editor, page: Point, shape?: TLShape): NewCommentAnchor => {
    if (!shape) return { type: 'world', x: page.x, y: page.y }
    const offset = editor.getShapePageTransform(shape).clone().invert().applyToPoint(page)
    return {

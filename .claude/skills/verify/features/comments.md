@@ -6,7 +6,7 @@ Anyone with read access can see anchored discussion threads on a document's canv
 
 - `thread-create` — arm the comment tool, then click an object or blank canvas.
 - `reply` — add a message in the thread popover.
-- `mention` — type `@` or press "標記人名" (up to 20 per message).
+- `mention` — press "標記人名"; typing `@` alone opens nothing (up to 20 per message).
 - `move` — drag a pin; dropping it on an object re-anchors it there. Owner and editor move any thread, a viewer only their own.
 - `resolve` / `reopen` — toggle a thread's status.
 - `panel` — list, search and filter threads.

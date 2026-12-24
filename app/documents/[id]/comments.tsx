@@ -1,16 +1,12 @@
 'use client'
 
 import { MessageCircle } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { type TLShapeId, useEditor, useValue } from 'tldraw'
-import {
-   anchorPagePoint,
-   anchorUnderPoint,
-   COMMENT_TOOL_EVENT,
-   overlayPoint,
-} from './comment-anchor'
-import { CommentComposer } from './comment-composer'
+import { COMMENT_TOOL_EVENT } from '@/lib/comment-tool'
+import { anchorAt, anchorPagePoint, anchorUnderPoint, overlayPoint } from './comment-anchor'
+import { CommentComposer, type CommentDraft } from './comment-composer'
 import { CommentPanel } from './comment-panel'
 import { CommentPin } from './comment-pin'
 import { CommentPopover } from './comment-popover'
@@ -21,14 +17,16 @@ import './comments.css'
 type DocumentCommentsProps = {
    documentId: string
    shareToken: string
+   userName?: string
 }
-type OpenComment =
-   | { kind: 'thread'; id: string }
+type CommentTarget =
+   // `key` survives a draft becoming a thread, so the composer stays mounted.
+   | { kind: 'thread'; id: string; key: number }
    | { kind: 'draft'; anchor: NewCommentAnchor; key: number }
 
 const POPOVER = { width: 340, height: 420, gap: 26, top: 84, panel: 350 }
 
-export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsProps) => {
+export const DocumentComments = ({ documentId, shareToken, userName }: DocumentCommentsProps) => {
    const editor = useEditor()
    const shapes = useValue('comment anchor objects', () => editor.getCurrentPageShapes(), [editor])
    // Re-render on pan and zoom: pins and the popover are positioned from the camera.
@@ -39,7 +37,7 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
    )
    const [isPanelOpen, setIsPanelOpen] = useState(false)
    const [isPlacing, setIsPlacing] = useState(false)
-   const [open, setOpen] = useState<OpenComment | null>(null)
+   const [target, setTarget] = useState<CommentTarget | null>(null)
    const [isBusy, setIsBusy] = useState(false)
    const [moving, setMoving] = useState<{ id: string; page: Point } | null>(null)
    const [overlayRoot, setOverlayRoot] = useState<HTMLElement | null>(null)
@@ -47,6 +45,7 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
    const latestPoints = useRef(new Map<string, Point>())
    const sentAnchorPoints = useRef(new Map<string, string>())
    const draftKey = useRef(0)
+   const drafts = useRef(new Map<string, CommentDraft>())
    const threads = data?.threads ?? []
    const canWrite = data?.canWrite ?? false
    const base = `/api/documents/${encodeURIComponent(documentId)}/comments`
@@ -60,28 +59,52 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
    const startDraft = (anchor: NewCommentAnchor) => {
       setError('')
       setIsPlacing(false)
-      setOpen({ kind: 'draft', anchor, key: ++draftKey.current })
+      setTarget({ kind: 'draft', anchor, key: ++draftKey.current })
    }
-   const toggleTool = () => {
+   const handleToolToggle = () => {
       if (!canWrite) return
       editor.setCurrentTool('select')
-      setOpen(null)
+      setTarget(null)
       setIsPlacing((value) => !value)
    }
    const startDraftRef = useRef(startDraft)
    startDraftRef.current = startDraft
-   const toggleToolRef = useRef(toggleTool)
-   toggleToolRef.current = toggleTool
+   const handleToolToggleRef = useRef(handleToolToggle)
+   handleToolToggleRef.current = handleToolToggle
 
    useEffect(() => {
       setOverlayRoot(document.querySelector<HTMLElement>('.workspace-ui'))
       setToolSlot(document.querySelector('.comment-tool-slot'))
    }, [])
    useEffect(() => {
-      const handleTool = () => toggleToolRef.current()
+      const handleTool = () => handleToolToggleRef.current()
       window.addEventListener(COMMENT_TOOL_EVENT, handleTool)
       return () => window.removeEventListener(COMMENT_TOOL_EVENT, handleTool)
    }, [])
+   const toolId = useValue('comment current tool', () => editor.getCurrentToolId(), [editor])
+   useEffect(() => {
+      if (toolId !== 'select') setIsPlacing(false)
+   }, [toolId])
+   useEffect(() => {
+      if (!isPlacing) return
+      // Picking "select" again changes no tool id, so watch the toolbar as well.
+      const handleToolClick = (event: MouseEvent) => {
+         if ((event.target as HTMLElement).closest('.tool-button')) setIsPlacing(false)
+      }
+      window.addEventListener('click', handleToolClick, true)
+      return () => window.removeEventListener('click', handleToolClick, true)
+   }, [isPlacing])
+   // The workspace chrome forwards "C"; the share viewer has none, so it is handled here.
+   useEffect(() => {
+      if (toolSlot) return
+      const handleShortcut = (event: KeyboardEvent) => {
+         const isTyping = (event.target as HTMLElement).closest('input, textarea, select')
+         if (event.key.toLowerCase() !== 'c' || event.metaKey || event.ctrlKey || isTyping) return
+         handleToolToggleRef.current()
+      }
+      window.addEventListener('keydown', handleShortcut)
+      return () => window.removeEventListener('keydown', handleShortcut)
+   }, [toolSlot])
    useEffect(() => {
       if (!isPlacing) return
       const handleKey = (event: KeyboardEvent) => {
@@ -100,9 +123,7 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
          const bounds =
             selected.length === 1 ? editor.getShapePageBounds(selected[0].id) : undefined
          const page = bounds?.center ?? editor.getViewportPageBounds().center
-         startDraftRef.current(
-            bounds ? anchorUnderPoint(editor, page) : { type: 'world', x: page.x, y: page.y },
-         )
+         startDraftRef.current(anchorAt(editor, page, bounds ? selected[0] : undefined))
       }
       window.addEventListener('keydown', handleKey)
       return () => window.removeEventListener('keydown', handleKey)
@@ -113,9 +134,8 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
       const updates: { threadId: string; exists: boolean; worldX: number; worldY: number }[] = []
       for (const thread of data.threads) {
          if (thread.anchor.type !== 'object') continue
-         const shape = shapes.find(
-            (item) => item.id === (thread.anchor as { objectId: string }).objectId,
-         )
+         const { objectId } = thread.anchor
+         const shape = shapes.find((item) => item.id === objectId)
          const point = shape
             ? editor.getShapePageTransform(shape).applyToPoint(thread.anchor.offset)
             : (latestPoints.current.get(thread.id) ?? thread.anchor.world)
@@ -177,14 +197,24 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
       }
    }
    const submit = async (body: string, mentions: string[]) => {
-      if (!open || isBusy || !canWrite) return false
+      if (!target || isBusy || !canWrite) return false
       const url =
-         open.kind === 'thread' ? `${base}/threads/${encodeURIComponent(open.id)}/replies` : base
+         target.kind === 'thread'
+            ? `${base}/threads/${encodeURIComponent(target.id)}/replies`
+            : base
       const payload =
-         open.kind === 'thread' ? { body, mentions } : { body, mentions, anchor: open.anchor }
+         target.kind === 'thread' ? { body, mentions } : { body, mentions, anchor: target.anchor }
+      const sentFrom = target
       const result = await send(url, 'POST', payload, '留言沒有送出')
-      if (result) setOpen({ kind: 'thread', id: result.id })
-      return Boolean(result)
+      if (!result) return false
+      const rest = drafts.current.get(draftId)
+      drafts.current.delete(draftId)
+      if (rest && rest.text.trim() !== body) drafts.current.set(result.id, rest)
+      // The reader may have closed this popover or opened another one meanwhile.
+      setTarget((current) =>
+         current === sentFrom ? { kind: 'thread', id: result.id, key: sentFrom.key } : current,
+      )
+      return true
    }
    const toggleStatus = (thread: CommentThread) => {
       if (isBusy) return
@@ -196,6 +226,7 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
       )
    }
    const moveThread = async (thread: CommentThread, client: Point) => {
+      if (isBusy) return
       const page = editor.screenToPage(client)
       setMoving({ id: thread.id, page })
       // The old object's last position must not be replayed onto the new anchor.
@@ -212,7 +243,7 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
    const openThread = (thread: CommentThread) => {
       setError('')
       setIsPlacing(false)
-      setOpen({ kind: 'thread', id: thread.id })
+      setTarget({ kind: 'thread', id: thread.id, key: ++draftKey.current })
       const { anchor } = thread
       if (anchor.type === 'object' && shapeIds.has(anchor.objectId)) {
          editor.select(anchor.objectId as TLShapeId)
@@ -224,16 +255,23 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
          editor.centerOnPoint(page, { animation: { duration: 200 } })
    }
 
+   const draftId = target?.kind === 'thread' ? target.id : 'new'
+   const handleDraftChange = useCallback(
+      (draft: CommentDraft) => {
+         drafts.current.set(draftId, draft)
+      },
+      [draftId],
+   )
    const viewport = editor.getViewportScreenBounds()
    const pagePoint = (thread: CommentThread) =>
       moving?.id === thread.id
          ? moving.page
          : anchorPagePoint(editor, thread.anchor, latestPoints.current.get(thread.id))
    const openedThread =
-      open?.kind === 'thread' ? (threads.find((thread) => thread.id === open.id) ?? null) : null
+      target?.kind === 'thread' ? (threads.find((thread) => thread.id === target.id) ?? null) : null
    const openedPage =
-      open?.kind === 'draft'
-         ? anchorPagePoint(editor, open.anchor)
+      target?.kind === 'draft'
+         ? anchorPagePoint(editor, target.anchor)
          : openedThread && pagePoint(openedThread)
    const popoverPosition = (page: Point) => {
       const point = overlayPoint(editor, page)
@@ -252,7 +290,7 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
          aria-label='新增留言 C'
          aria-pressed={isPlacing}
          title='新增留言 (C)'
-         onClick={toggleTool}
+         onClick={handleToolToggle}
       >
          <MessageCircle size={23} strokeWidth={1.65} />
       </button>
@@ -311,7 +349,7 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
                            onMove={(client) => void moveThread(thread, client)}
                         />
                      ))}
-                     {open?.kind === 'draft' && openedPage && (
+                     {target?.kind === 'draft' && openedPage && (
                         <span
                            className='comment-pin draft'
                            style={{
@@ -321,18 +359,21 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
                         />
                      )}
                   </section>
-                  {open && openedPage && (
+                  {target && openedPage && (
                      <CommentPopover
-                        key={open.kind === 'thread' ? open.id : `draft-${open.key}`}
+                        key={target.key}
                         thread={openedThread}
                         position={popoverPosition(openedPage)}
                         isBusy={isBusy}
                         error={error}
                         onToggleStatus={toggleStatus}
-                        onClose={() => setOpen(null)}
+                        onClose={() => setTarget(null)}
                      >
                         {canWrite ? (
                            <CommentComposer
+                              userName={userName}
+                              savedDraft={drafts.current.get(draftId)}
+                              onDraftChange={handleDraftChange}
                               participants={data?.participants ?? []}
                               placeholder={openedThread ? '回覆…' : '新增留言…'}
                               isBusy={isBusy}
@@ -342,6 +383,11 @@ export const DocumentComments = ({ documentId, shareToken }: DocumentCommentsPro
                            <div className='comment-readonly-note'>登入後可回覆。</div>
                         )}
                      </CommentPopover>
+                  )}
+                  {error && !isPanelOpen && !openedPage && (
+                     <div className='comment-toast floating-surface' role='alert'>
+                        {error}
+                     </div>
                   )}
                   {isPanelOpen && (
                      <CommentPanel

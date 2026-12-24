@@ -26,6 +26,14 @@ test('place a comment with the tool, mention a person, then drag the pin', async
       const tool = page.getByRole('button', { name: '新增留言 C' })
       await tool.click()
       await expect(tool).toHaveAttribute('aria-pressed', 'true')
+      // Picking a drawing tool, even the one already current, puts the comment tool away.
+      await page.getByRole('button', { name: '選取 V' }).click()
+      await expect(tool).toHaveAttribute('aria-pressed', 'false')
+      await tool.click()
+      await expect(tool).toHaveAttribute('aria-pressed', 'true')
+      await page.keyboard.press('p')
+      await expect(tool).toHaveAttribute('aria-pressed', 'false')
+      await tool.click()
       await page.mouse.click(700, 300)
       await expect(tool).toHaveAttribute('aria-pressed', 'false')
 
@@ -35,6 +43,16 @@ test('place a comment with the tool, mention a person, then drag the pin', async
       await page.getByLabel('留言內容').pressSequentially(' ok ')
       await expect(page.getByLabel('留言內容')).toHaveValue('👍 ok ')
 
+      // Typing "@" is plain text; only the button offers people.
+      await page.getByLabel('留言內容').fill('')
+      await page.getByLabel('留言內容').pressSequentially('請@Pin e')
+      await expect(page.getByRole('listbox', { name: '提及參與者' })).toHaveCount(0)
+      // Unsent text survives closing the popover.
+      await page.getByRole('button', { name: '關閉討論串' }).click()
+      await tool.click()
+      await page.mouse.click(700, 300)
+      await expect(page.getByLabel('留言內容')).toHaveValue('請@Pin e')
+      await page.getByLabel('留言內容').fill('')
       await page.getByRole('button', { name: '標記人名' }).click()
       await page.getByRole('option', { name: /Pin editor/ }).click()
       await page.getByLabel('留言內容').pressSequentially('please look')
@@ -61,6 +79,15 @@ test('place a comment with the tool, mention a person, then drag the pin', async
       await expect.poll(async () => (await stored())[0].anchor.x).toBeGreaterThan(before.anchor.x)
       // A drag moves the pin without opening its thread.
       await expect(dialog).toHaveCount(0)
+
+      // A refused move says so even with nothing open, and the pin goes back.
+      await page.route('**/anchor', (route) => route.fulfill({ status: 503, body: '{}' }))
+      await page.mouse.move(x + 150, y + 90)
+      await page.mouse.down()
+      await page.mouse.move(x + 260, y + 90, { steps: 8 })
+      await page.mouse.up()
+      await expect(page.getByRole('alert').filter({ hasText: '留言位置沒有移動' })).toBeVisible()
+      await page.unroute('**/anchor')
 
       await page.reload()
       const moved = await page.getByRole('button', { name: '開啟討論串 1' }).boundingBox()
