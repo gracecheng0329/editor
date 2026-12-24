@@ -144,3 +144,50 @@ test('mentions use eligible IDs and thread state enforces creator and editor rol
       await owner.cleanup()
    }
 })
+
+test('a viewer can move only their own comment pin', async ({ request }) => {
+   const owner = await registeredUser(true, 'Move owner')
+   const viewer = await registeredUser(true, 'Move viewer')
+   try {
+      const created = await request.post('/api/documents', {
+         headers: owner.headers,
+         data: { title: 'Move rights' },
+      })
+      const { id } = await created.json()
+      const path = `/api/documents/${id}/comments`
+      const share = await owner.client.rpc('set_document_share', { target_id: id, enable: true })
+      const shareToken = share.data.token
+      const anchor = { type: 'world', x: 1, y: 2 }
+      const made = await request.post(path, {
+         headers: owner.headers,
+         data: { anchor, body: 'Owner thread' },
+      })
+      const thread = await made.json()
+      const own = await request.post(path, {
+         headers: viewer.headers,
+         data: { anchor, body: 'Viewer thread', shareToken },
+      })
+      const ownThread = await own.json()
+      const move = (threadId: string, headers: Record<string, string>, next: unknown) =>
+         request.patch(`${path}/threads/${threadId}/anchor`, {
+            headers,
+            data: { anchor: next, shareToken },
+         })
+      const next = {
+         type: 'object',
+         objectId: 'shape:moved',
+         offset: { x: 3, y: 4 },
+         world: { x: 30, y: 40 },
+      }
+      expect((await move(thread.id, viewer.headers, next)).status()).toBe(403)
+      expect((await move(ownThread.id, viewer.headers, next)).status()).toBe(200)
+      expect((await move(thread.id, owner.headers, { type: 'world' })).status()).toBe(422)
+      const threads = (await (await request.get(path, { headers: owner.headers })).json()).threads
+      const byId = (wanted: string) => threads.find((item: { id: string }) => item.id === wanted)
+      expect(byId(ownThread.id).anchor).toMatchObject({ ...next, exists: true })
+      expect(byId(thread.id).anchor).toEqual(anchor)
+   } finally {
+      await viewer.cleanup()
+      await owner.cleanup()
+   }
+})

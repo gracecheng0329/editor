@@ -70,18 +70,18 @@ test('portfolio: create, share, invite, collaborate, reconnect, discuss, preview
             expect(page.getByText('即時更新已連線', { exact: true })).toBeVisible(),
          ),
       )
+      await owner.getByRole('button', { name: '新增留言 C', exact: true }).click()
+      await owner.keyboard.press('Enter')
       await owner.getByLabel('留言內容').fill('Review the service boundary')
       await owner.getByRole('button', { name: '送出留言', exact: true }).click()
       const thread = editor
          .locator('.thread-card')
          .filter({ hasText: 'Review the service boundary' })
       await expect(thread).toBeVisible({ timeout: 2000 })
-      await thread.getByRole('button', { name: '回覆', exact: true }).click()
+      await thread.locator('.thread-open').click()
       await editor.getByLabel('留言內容').fill('Boundary reviewed')
       await editor.getByRole('button', { name: '送出留言', exact: true }).click()
-      await expect(owner.locator('.thread-card')).toContainText('Boundary reviewed', {
-         timeout: 2000,
-      })
+      await expect(owner.locator('.thread-card')).toContainText('1 則回覆', { timeout: 2000 })
       await thread.getByRole('button', { name: '解決討論', exact: true }).click()
       await expect(owner.locator('.thread-card')).toContainText('已解決')
       await Promise.all(
@@ -131,7 +131,8 @@ test('portfolio: create, share, invite, collaborate, reconnect, discuss, preview
       await expect(owner.getByLabel('畫布節點')).not.toContainText('After milestone')
       await saved(owner)
       await owner.getByRole('button', { name: '留言討論', exact: true }).click()
-      await expect(owner.locator('.thread-card')).toContainText('Boundary reviewed')
+      await owner.locator('.thread-card .thread-open').click()
+      await expect(owner.getByRole('dialog', { name: '討論串' })).toContainText('Boundary reviewed')
       expect((await anonymous.request.get(`/api${path}`)).status()).toBe(401)
       expect(errors).toEqual([])
       completed = true

@@ -382,7 +382,13 @@ const CanvasControls = ({
             name: peer.userName,
             color: peer.color,
          }))}
-         comments={<DocumentComments documentId={documentId} shareToken={shareToken} />}
+         comments={
+            <DocumentComments
+               documentId={documentId}
+               shareToken={shareToken}
+               userName={workspace.userName}
+            />
+         }
          milestones={milestones.map((version) => ({
             id: version.id,
             name: version.name,
