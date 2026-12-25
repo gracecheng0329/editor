@@ -81,13 +81,75 @@ test('the settings menu hides comments and marks them all as read', async ({ bro
       await panel.getByLabel('搜尋留言').press('Shift+C')
       await expect(pins).toHaveCount(3)
 
-      // Read marks survive a reload; a new reply is unread again.
+      // Neither a composing input method nor a key behind a dialog hides anything.
+      await page.evaluate(() =>
+         window.document.body.dispatchEvent(
+            new KeyboardEvent('keydown', {
+               key: 'C',
+               shiftKey: true,
+               isComposing: true,
+               bubbles: true,
+            }),
+         ),
+      )
+      await expect(pins).toHaveCount(3)
+      await page.getByRole('button', { name: /分享/ }).click()
+      await page.keyboard.press('Shift+C')
+      await expect(pins).toHaveCount(3)
+      await page.getByRole('button', { name: '關閉對話框' }).click()
+
+      // A pin hidden while it is being dragged comes back where it was.
+      await page.getByRole('button', { name: '關閉討論串' }).click()
+      const pin = page.getByRole('button', { name: '開啟討論串 1' })
+      const before = await pin.boundingBox()
+      if (!before) throw new Error('Comment pin is not visible')
+      await page.mouse.move(before.x + 20, before.y + 20)
+      await page.mouse.down()
+      await page.mouse.move(before.x + 140, before.y + 100, { steps: 5 })
+      await page.keyboard.press('Shift+C')
+      await page.mouse.up()
+      await page.keyboard.press('Shift+C')
+      await expect.poll(() => pin.boundingBox()).toEqual(before)
+
+      // Read marks survive a reload; a new thread is unread.
       await page.reload()
       await page.getByRole('button', { name: '留言討論' }).click()
       await expect(panel.locator('.thread-card')).toHaveCount(3)
       await expect(unread).toHaveCount(0)
       await comment(other.request, 800, 'a later one')
       await expect(unread).toHaveCount(1, { timeout: 30_000 })
+
+      // Marks hold for this page even when the browser refuses to store them.
+      await page.evaluate(() => {
+         Storage.prototype.setItem = () => {
+            throw new Error('quota')
+         }
+      })
+      await panel.locator('.thread-open').filter({ hasText: 'a later one' }).click()
+      await expect(unread).toHaveCount(0)
+      await panel.locator('.thread-open').filter({ hasText: 'my own' }).click()
+      await expect(dialog.getByText('my own')).toBeVisible()
+      await expect(unread).toHaveCount(0)
+
+      // Someone reading through a Share Link, signed out, gets the same menu.
+      const share = await owner.client.rpc('set_document_share', { target_id: id, enable: true })
+      const anonymousContext = await browser.newContext()
+      try {
+         const viewer = await anonymousContext.newPage()
+         await viewer.goto(`${origin}/share#${share.data.token}`)
+         const viewerPins = viewer.getByRole('button', { name: /^開啟討論串/ })
+         await expect(viewerPins).toHaveCount(4)
+         await viewer.getByRole('button', { name: '留言討論' }).click()
+         const viewerPanel = viewer.getByRole('complementary', { name: '留言面板' })
+         await expect(viewerPanel.getByText('未讀', { exact: true })).toHaveCount(4)
+         await viewerPanel.getByRole('button', { name: '留言設定' }).click()
+         await viewerPanel.getByRole('menuitem', { name: '全部標為已讀' }).click()
+         await expect(viewerPanel.getByText('未讀', { exact: true })).toHaveCount(0)
+         await viewer.keyboard.press('Shift+C')
+         await expect(viewerPins).toHaveCount(0)
+      } finally {
+         await anonymousContext.close()
+      }
    } finally {
       await context.close()
       await other.close()

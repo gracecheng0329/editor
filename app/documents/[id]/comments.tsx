@@ -89,6 +89,8 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
       setIsHidden((value) => !value)
       setIsPlacing(false)
       setTarget(null)
+      // A pin hidden mid-drag never reports the drop, so put it back.
+      setMoving(null)
    }
    const toggleHiddenRef = useRef(toggleHidden)
    toggleHiddenRef.current = toggleHidden
@@ -125,6 +127,8 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
             'input, textarea, select, [contenteditable="true"]',
          )
          if (event.key.toLowerCase() !== 'c' || !event.shiftKey || event.repeat || isTyping) return
+         // An input method may be composing, and a modal dialog owns the keyboard.
+         if (event.isComposing || document.querySelector('[aria-modal="true"]')) return
          if (event.metaKey || event.ctrlKey || event.altKey) return
          toggleHiddenRef.current()
       }

@@ -37,7 +37,7 @@ export const GET = async (
       })
       if (error) return rpcFailure(error)
       return NextResponse.json(
-         { ...data, viewerId: access.user?.id ?? null },
+         { ...data, userId: access.sessionActive ? (access.user?.id ?? null) : null },
          { headers: { 'Cache-Control': 'private, no-store' } },
       )
    } catch {

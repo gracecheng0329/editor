@@ -34,8 +34,8 @@ export type CommentThread = {
 export type CommentList = {
    role: 'owner' | 'editor' | 'viewer'
    canWrite: boolean
-   /** The signed-in reader; null for an anonymous viewer. */
-   viewerId: string | null
+   /** The signed-in user reading the list; null when there is none. */
+   userId: string | null
    participants: { id: string; name: string }[]
    threads: CommentThread[]
 }

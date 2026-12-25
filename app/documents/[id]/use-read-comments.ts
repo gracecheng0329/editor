@@ -11,40 +11,48 @@ const readStored = (key: string) => {
 }
 
 /**
- * Which messages this reader has seen, remembered in this browser only. Until the comment list
- * arrives there is no reader to remember them for, so nothing counts as unread.
+ * Which messages this user has seen, remembered in this browser only. Until the comment list
+ * arrives there is no user to remember them for, so nothing counts as unread.
  */
 export const useReadComments = (documentId: string, data: CommentList | null) => {
-   const key = data ? `archly:comments-read:${documentId}:${data.viewerId ?? 'anonymous'}` : null
+   const key = data ? `archly:comments-read:${documentId}:${data.userId ?? 'anonymous'}` : null
    const [read, setRead] = useState<{ key: string; ids: Set<string> } | null>(null)
-   const viewerId = data?.viewerId
+   const userId = data?.userId
+   // Only ever adds, so a mark survives a browser that refuses to store it.
+   const remember = useCallback(
+      (added: string[]) => {
+         if (!key) return
+         setRead((current) => {
+            const held = current?.key === key ? current.ids : null
+            const ids = new Set([...(held ?? []), ...readStored(key), ...added])
+            if (held && ids.size === held.size) return current
+            if (added.length) {
+               try {
+                  localStorage.setItem(key, JSON.stringify([...ids]))
+               } catch {
+                  // Storage is full or blocked; the mark then lasts until the page closes.
+               }
+            }
+            return { key, ids }
+         })
+      },
+      [key],
+   )
    useEffect(() => {
-      if (!key) return
-      const load = () => setRead({ key, ids: readStored(key) })
+      const load = () => remember([])
       load()
       // Another tab of the same document may have read something.
       window.addEventListener('storage', load)
       return () => window.removeEventListener('storage', load)
-   }, [key])
+   }, [remember])
    const ids = read && read.key === key ? read.ids : null
    const isUnread = (thread: CommentThread) =>
       ids !== null &&
-      thread.messages.some((message) => message.authorId !== viewerId && !ids.has(message.id))
+      thread.messages.some((message) => message.authorId !== userId && !ids.has(message.id))
    const markRead = useCallback(
-      (threads: CommentThread[]) => {
-         if (!key) return
-         const stored = readStored(key)
-         const size = stored.size
-         for (const thread of threads) for (const { id } of thread.messages) stored.add(id)
-         if (stored.size === size) return
-         setRead({ key, ids: stored })
-         try {
-            localStorage.setItem(key, JSON.stringify([...stored]))
-         } catch {
-            // Storage is full or blocked; the mark then lasts until the page closes.
-         }
-      },
-      [key],
+      (threads: CommentThread[]) =>
+         remember(threads.flatMap((thread) => thread.messages.map((message) => message.id))),
+      [remember],
    )
    return { isUnread, markRead }
 }
