@@ -29,7 +29,10 @@ type CommentTarget =
    | { kind: 'thread'; id: string; key: number }
    | { kind: 'draft'; anchor: NewCommentAnchor; key: number }
 
+// `panel` is the list's width in comments.css plus its offset from the edge and a gap.
 const POPOVER = { width: 340, height: 420, gap: 26, top: 84, panel: 292 }
+// Where the list would cover most of the canvas, the tool leaves it closed. Matches globals.css.
+const ROOM_FOR_LIST = '(min-width: 781px)'
 
 export const DocumentComments = ({ documentId, shareToken, userName }: DocumentCommentsProps) => {
    const editor = useEditor()
@@ -83,7 +86,7 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
       editor.setCurrentTool('select')
       setTarget(null)
       setIsHidden(false)
-      if (!isPlacing) setIsPanelOpen(true)
+      if (!isPlacing && window.matchMedia(ROOM_FOR_LIST).matches) setIsPanelOpen(true)
       setIsPlacing((value) => !value)
    }
    const toggleHidden = () => {
@@ -311,16 +314,19 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
       if (anchor.type === 'object' && shapeIds.has(anchor.objectId)) {
          editor.select(anchor.objectId as TLShapeId)
       }
+      // A pin reached by keyboard can be off screen.
+      const page = anchorPagePoint(editor, anchor, latestPoints.current.get(thread.id))
+      if (!editor.getViewportPageBounds().containsPoint(page)) centerOn(page)
    }
-   // A card can point anywhere on the page, so bring its anchor out from off screen or the list.
+   const centerOn = (page: Point) => editor.centerOnPoint(page, { animation: { duration: 200 } })
+   // A card's anchor can also sit under the list it was clicked in.
    const openThread = (thread: CommentThread) => {
       showThread(thread)
       const { anchor } = thread
       const page = anchorPagePoint(editor, anchor, latestPoints.current.get(thread.id))
       const isUnderPanel =
          overlayPoint(editor, page).x > editor.getViewportScreenBounds().w - POPOVER.panel
-      if (isUnderPanel || !editor.getViewportPageBounds().containsPoint(page))
-         editor.centerOnPoint(page, { animation: { duration: 200 } })
+      if (isUnderPanel) centerOn(page)
    }
 
    // A pin opens only its thread. A second click closes it.
