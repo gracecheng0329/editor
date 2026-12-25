@@ -4,6 +4,7 @@ import { CircleCheck, ListFilter, MessageCircle, Search, X } from 'lucide-react'
 import { useState } from 'react'
 import { CommentAvatar } from './comment-avatar'
 import { CommentByline } from './comment-byline'
+import { CommentMenu } from './comment-menu'
 import type { CommentThread } from './comment-types'
 import { useSlideUp } from './use-slide-up'
 
@@ -21,6 +22,10 @@ type CommentPanelProps = {
    realtime: string
    error: string
    canWrite: boolean
+   isHidden: boolean
+   isUnread: (thread: CommentThread) => boolean
+   onToggleHidden: () => void
+   onMarkAllRead: () => void
    onReconnect: () => void
    onOpen: (thread: CommentThread) => void
    onToggleStatus: (thread: CommentThread) => void
@@ -35,6 +40,10 @@ export const CommentPanel = ({
    realtime,
    error,
    canWrite,
+   isHidden,
+   isUnread,
+   onToggleHidden,
+   onMarkAllRead,
    onReconnect,
    onOpen,
    onToggleStatus,
@@ -76,6 +85,12 @@ export const CommentPanel = ({
             >
                <ListFilter size={18} />
             </button>
+            <CommentMenu
+               isHidden={isHidden}
+               hasUnread={threads.some(isUnread)}
+               onToggleHidden={onToggleHidden}
+               onMarkAllRead={onMarkAllRead}
+            />
             <button
                type='button'
                className='icon-button'
@@ -115,6 +130,7 @@ export const CommentPanel = ({
                            #{number}
                            {missingThreadIds.has(thread.id) && ' · 錨點物件已不存在'}
                            {thread.status === 'resolved' && ' · 已解決'}
+                           {isUnread(thread) && <span className='thread-unread'>未讀</span>}
                         </span>
                         {first && (
                            <CommentByline author={first.author} createdAt={first.createdAt} />

@@ -12,6 +12,7 @@ import { CommentPin } from './comment-pin'
 import { CommentPopover } from './comment-popover'
 import { useCommentStream } from './comment-stream'
 import type { CommentThread, NewCommentAnchor, Point } from './comment-types'
+import { useReadComments } from './use-read-comments'
 import './comments.css'
 
 type DocumentCommentsProps = {
@@ -41,6 +42,8 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
    )
    const [isPanelOpen, setIsPanelOpen] = useState(false)
    const [isPlacing, setIsPlacing] = useState(false)
+   // Takes the pins and the popover off the canvas; the list stays usable.
+   const [isHidden, setIsHidden] = useState(false)
    const [target, setTarget] = useState<CommentTarget | null>(null)
    const [isBusy, setIsBusy] = useState(false)
    const [moving, setMoving] = useState<{ id: string; page: Point } | null>(null)
@@ -60,6 +63,7 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
       thread.id === pending?.id ? { ...thread, status: pending.status } : thread,
    )
    const canWrite = data?.canWrite ?? false
+   const { isUnread, markRead } = useReadComments(documentId, data)
    const base = `/api/documents/${encodeURIComponent(documentId)}/comments`
    const shapeIds = new Set<string>(shapes.map((shape) => shape.id))
    const missingThreadIds = new Set(
@@ -71,14 +75,23 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
    const startDraft = (anchor: NewCommentAnchor) => {
       setError('')
       setIsPlacing(false)
+      setIsHidden(false)
       setTarget({ kind: 'draft', anchor, key: ++draftKey.current })
    }
    const handleToolToggle = () => {
       if (!canWrite) return
       editor.setCurrentTool('select')
       setTarget(null)
+      setIsHidden(false)
       setIsPlacing((value) => !value)
    }
+   const toggleHidden = () => {
+      setIsHidden((value) => !value)
+      setIsPlacing(false)
+      setTarget(null)
+   }
+   const toggleHiddenRef = useRef(toggleHidden)
+   toggleHiddenRef.current = toggleHidden
    const startDraftRef = useRef(startDraft)
    startDraftRef.current = startDraft
    const handleToolToggleRef = useRef(handleToolToggle)
@@ -106,12 +119,25 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
       window.addEventListener('click', handleToolClick, true)
       return () => window.removeEventListener('click', handleToolClick, true)
    }, [isPlacing])
+   useEffect(() => {
+      const handleHideShortcut = (event: KeyboardEvent) => {
+         const isTyping = (event.target as HTMLElement).closest(
+            'input, textarea, select, [contenteditable="true"]',
+         )
+         if (event.key.toLowerCase() !== 'c' || !event.shiftKey || event.repeat || isTyping) return
+         if (event.metaKey || event.ctrlKey || event.altKey) return
+         toggleHiddenRef.current()
+      }
+      window.addEventListener('keydown', handleHideShortcut)
+      return () => window.removeEventListener('keydown', handleHideShortcut)
+   }, [])
    // The workspace chrome forwards "C"; the share viewer has none, so it is handled here.
    useEffect(() => {
       if (toolSlot) return
       const handleShortcut = (event: KeyboardEvent) => {
          const isTyping = (event.target as HTMLElement).closest('input, textarea, select')
-         if (event.key.toLowerCase() !== 'c' || event.metaKey || event.ctrlKey || isTyping) return
+         if (event.key.toLowerCase() !== 'c' || event.shiftKey || isTyping) return
+         if (event.metaKey || event.ctrlKey) return
          handleToolToggleRef.current()
       }
       window.addEventListener('keydown', handleShortcut)
@@ -275,6 +301,7 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
       setError('')
       setIsPlacing(false)
       setIsPanelOpen(true)
+      setIsHidden(false)
       setTarget({ kind: 'thread', id: thread.id, key: ++draftKey.current })
       const { anchor } = thread
       if (anchor.type === 'object' && shapeIds.has(anchor.objectId)) {
@@ -306,6 +333,10 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
          : anchorPagePoint(editor, thread.anchor, latestPoints.current.get(thread.id))
    const openedThread =
       target?.kind === 'thread' ? (threads.find((thread) => thread.id === target.id) ?? null) : null
+   // A thread on screen is being read, replies that arrive meanwhile included.
+   useEffect(() => {
+      if (openedThread) markRead([openedThread])
+   }, [openedThread, markRead])
    const openedPage =
       target?.kind === 'draft'
          ? anchorPagePoint(editor, target.anchor)
@@ -375,7 +406,7 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
                      />
                   )}
                   <section className='canvas-comment-pins' aria-label='畫布留言錨點'>
-                     {threads.map((thread, index) => (
+                     {(isHidden ? [] : threads).map((thread, index) => (
                         <CommentPin
                            key={thread.id}
                            thread={thread}
@@ -437,6 +468,10 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
                         realtime={realtime}
                         error={error}
                         canWrite={canWrite}
+                        isHidden={isHidden}
+                        isUnread={isUnread}
+                        onToggleHidden={toggleHidden}
+                        onMarkAllRead={() => markRead(threads)}
                         onReconnect={reconnect}
                         onOpen={openThread}
                         onToggleStatus={(thread) => void toggleStatus(thread)}

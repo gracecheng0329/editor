@@ -301,3 +301,51 @@
    border-top: 1px solid #f0edf3;
    border-bottom: 0;
 }
+
+.comment-menu {
+   position: relative;
+}
+.comment-menu-list {
+   position: absolute;
+   top: calc(100% + 6px);
+   right: 0;
+   z-index: 9;
+   width: 200px;
+   display: flex;
+   flex-direction: column;
+   padding: 6px;
+}
+.comment-menu-list button {
+   display: flex;
+   justify-content: space-between;
+   gap: 12px;
+   padding: 8px 10px;
+   border-radius: 7px;
+   font-size: 13px;
+   text-align: left;
+}
+.comment-menu-list button:hover:not(:disabled),
+.comment-menu-list button:focus-visible {
+   background: #f1e8fd;
+}
+.comment-menu-list button:disabled {
+   color: #b6b1bc;
+}
+.comment-menu-list kbd {
+   color: #99939e;
+   font-family: inherit;
+}
+.thread-unread {
+   margin-left: 8px;
+   color: #7a45dd;
+   font-weight: 600;
+}
+.thread-unread::before {
+   content: "";
+   display: inline-block;
+   width: 7px;
+   height: 7px;
+   margin-right: 4px;
+   border-radius: 50%;
+   background: currentColor;
+}

@@ -411,7 +411,7 @@ const WorkspaceChromeContent = ({
             event.preventDefault()
             editor.deleteShapes(editor.getSelectedShapeIds())
          }
-         if (event.key.toLowerCase() === 'c') {
+         if (event.key.toLowerCase() === 'c' && !event.shiftKey) {
             if (remote) {
                window.dispatchEvent(new Event(COMMENT_TOOL_EVENT))
                return
