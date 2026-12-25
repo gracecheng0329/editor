@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test'
+import { openCommentList } from '../comment-list'
 import { createSharedDocument, target, test } from './fixtures'
 
 test.use({ sessionCount: 5 })
@@ -16,7 +17,7 @@ test('five discussion sessions receive concurrent comments before and after tick
    const { path } = await createSharedDocument(pages)
    await Promise.all(
       pages.map(async (page) => {
-         await page.getByRole('button', { name: '留言討論', exact: true }).click()
+         await openCommentList(page)
          await expect(page.getByText('即時更新已連線', { exact: true })).toBeVisible()
       }),
    )

@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { openCommentList } from '../comment-list'
 import { registeredUser } from '../s1/sharing-fixtures'
 
 /** Every bottom bar button's box size and icon height; one entry means they all match. */
@@ -38,8 +39,15 @@ test('the bottom bar lines up, and the list fits the screen it opens on', async 
       await expect(pin).toBeVisible()
       expect(await barShapes(page)).toBe(1)
 
+      // The bar's own list button is left for screens where the tool cannot open the list.
+      const listButton = page.getByRole('button', { name: '留言討論' })
+      await expect(listButton).toBeHidden()
+      await page.setViewportSize({ width: 390, height: 800 })
+      await expect(listButton).toBeVisible()
+      await page.setViewportSize({ width: 1280, height: 720 })
+
       // A card brings its anchor out from under the list.
-      await page.getByRole('button', { name: '留言討論' }).click()
+      await openCommentList(page)
       await expect(panel).toBeVisible()
       const list = await panel.boundingBox()
       if (!list) throw new Error('Comment list is not visible')

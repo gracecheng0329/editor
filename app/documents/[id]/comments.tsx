@@ -456,7 +456,11 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
       <>
          <button
             type='button'
-            className={`icon-button ${isPanelOpen ? 'is-active' : ''}`}
+            // The bottom comment tool opens the list too, so a wide screen drops this button. A share
+            // viewer has no such tool, and on a phone the tool leaves the list closed.
+            className={`icon-button ${isPanelOpen ? 'is-active' : ''} ${
+               toolSlot && data?.canWrite !== false ? 'is-narrow-only' : ''
+            }`}
             aria-label='留言討論'
             aria-pressed={isPanelOpen}
             onClick={() => setIsPanelOpen((value) => !value)}

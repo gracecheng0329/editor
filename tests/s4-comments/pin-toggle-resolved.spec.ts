@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { openCommentList } from '../comment-list'
 import { registeredUser } from '../s1/sharing-fixtures'
 
 test('a pin toggles only its thread without zooming, and the list keeps to open threads', async ({
@@ -59,8 +60,10 @@ test('a pin toggles only its thread without zooming, and the list keeps to open 
       await page.waitForTimeout(600)
       expect(await pin.boundingBox()).toEqual(before)
       await expect(panel).toHaveCount(0)
-      await page.getByRole('button', { name: '留言討論' }).click()
+      // The comment tool closes the open thread as it opens the list, so open it again.
+      await openCommentList(page)
       await expect(panel.locator('.thread-card')).toHaveCount(2)
+      await pin.click()
       await expect(resolve).toHaveCount(1)
       const panelBox = await panel.boundingBox()
       const closeBox = await panel.getByRole('button', { name: '關閉留言面板' }).boundingBox()

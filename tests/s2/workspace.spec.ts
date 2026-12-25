@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
+import { openCommentList } from '../comment-list'
 import { checkpointRecords, test } from './canvas-fixtures'
 
 test.use({ objectPanel: false })
@@ -22,7 +23,7 @@ test('formal documents use the shared FigJam workspace with real synchronization
    await alice.getByLabel('架構節點名稱', { exact: true }).fill('Shared API')
    await expect(bob.locator('.architecture-node')).toContainText('Shared API', { timeout: 2000 })
    await expect(alice.getByLabel('保存狀態')).toHaveText('已確認持久化')
-   await alice.getByRole('button', { name: '留言討論', exact: true }).click()
+   await openCommentList(alice)
    await expect(alice.getByLabel('留言面板')).toContainText('S4')
    await expect(alice.getByLabel('留言內容')).toHaveCount(0)
    await alice.getByRole('button', { name: '關閉側欄', exact: true }).click()

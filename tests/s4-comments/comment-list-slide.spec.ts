@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { openCommentList } from '../comment-list'
 import { registeredUser } from '../s1/sharing-fixtures'
 
 /** Resolves the selected card and follows the top edge of the card under it, frame by frame. */
@@ -35,7 +36,7 @@ test('cards under a resolved one slide up, unless motion is reduced', async ({ b
          })
       const page = await context.newPage()
       await page.goto(`/documents/${id}`)
-      await page.getByRole('button', { name: '留言討論' }).click()
+      await openCommentList(page)
       const panel = page.getByRole('complementary', { name: '留言面板' })
       const select = async (body: string) => {
          await panel.locator('.thread-open').filter({ hasText: body }).click()
@@ -83,7 +84,7 @@ test('at the bottom of a scrolled list, only the cards that move on screen slide
          })
       const page = await context.newPage()
       await page.goto(`/documents/${id}`)
-      await page.getByRole('button', { name: '留言討論' }).click()
+      await openCommentList(page)
       const panel = page.getByRole('complementary', { name: '留言面板' })
       await expect(panel.locator('.thread-card')).toHaveCount(8)
       await panel.locator('.thread-open').filter({ hasText: 'card 2' }).click()

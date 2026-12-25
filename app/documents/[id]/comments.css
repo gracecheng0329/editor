@@ -429,3 +429,10 @@
    background: #d6d4da;
    opacity: 1;
 }
+
+/* The same width as ROOM_FOR_LIST in comments.tsx. */
+@media (min-width: 781px) {
+   .collaboration-bar .icon-button.is-narrow-only {
+      display: none;
+   }
+}

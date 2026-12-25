@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { openCommentList } from '../comment-list'
 import { anonymous, registeredUser } from '../s1/sharing-fixtures'
 
 test('every comment subscription lease bounds revoked capabilities to 45 seconds', async ({
@@ -62,7 +63,7 @@ test('formal discussion receives changes after a Realtime heartbeat without wait
          } else await route.continue()
       })
       await page.goto(`/documents/${id}`)
-      await page.getByRole('button', { name: '留言討論' }).click()
+      await openCommentList(page)
       await expect(page.getByText('Before subscribing', { exact: true })).toBeVisible()
       await expect(page.getByText('即時更新已連線')).toBeVisible()
 
@@ -321,7 +322,7 @@ test('delayed authoritative reads and repeated notifications cannot roll discuss
       )
       const page = await context.newPage()
       await page.goto(`/documents/${id}`)
-      await page.getByRole('button', { name: '留言討論' }).click()
+      await openCommentList(page)
       await expect(page.getByText('Original content', { exact: true })).toBeVisible()
       await expect(page.getByText('即時更新已連線')).toBeVisible()
       await page.locator('.thread-open').click()
