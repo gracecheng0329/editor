@@ -36,7 +36,10 @@ export const GET = async (
          share_token: shareToken,
       })
       if (error) return rpcFailure(error)
-      return NextResponse.json(data, { headers: { 'Cache-Control': 'private, no-store' } })
+      return NextResponse.json(
+         { ...data, userId: access.sessionActive ? (access.user?.id ?? null) : null },
+         { headers: { 'Cache-Control': 'private, no-store' } },
+      )
    } catch {
       return fail('SERVICE_UNAVAILABLE', 503)
    }
