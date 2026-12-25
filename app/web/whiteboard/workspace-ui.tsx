@@ -142,6 +142,7 @@ type IconButtonProps = {
    onClick?: () => void
    className?: string
    disabled?: boolean
+   size?: number
 }
 
 const IconButton = ({
@@ -151,6 +152,7 @@ const IconButton = ({
    onClick,
    className = '',
    disabled = false,
+   size = 19,
 }: IconButtonProps) => {
    return (
       <button
@@ -162,7 +164,7 @@ const IconButton = ({
          onClick={onClick}
          disabled={disabled}
       >
-         <Icon size={19} strokeWidth={1.75} />
+         <Icon size={size} strokeWidth={1.75} />
       </button>
    )
 }
@@ -1250,12 +1252,14 @@ const WorkspaceChromeContent = ({
             <div className='history-controls floating-surface'>
                <IconButton
                   icon={Undo2}
+                  size={23}
                   label={remote ? '復原（S3 尚未提供）' : '復原 ⌘Z'}
                   onClick={() => editor.undo()}
                   disabled={!!remote || !editor.getCanUndo()}
                />
                <IconButton
                   icon={Redo2}
+                  size={23}
                   label={remote ? '重做（S3 尚未提供）' : '重做 ⇧⌘Z'}
                   onClick={() => editor.redo()}
                   disabled={!!remote || !editor.getCanRedo()}
@@ -1266,7 +1270,7 @@ const WorkspaceChromeContent = ({
                   <button
                      type='button'
                      key={tool}
-                     className={`tool-button ${currentTool === tool ? 'selected' : ''} ${tool === 'note' ? 'tool-group-start' : ''}`}
+                     className={`tool-button ${currentTool === tool ? 'selected' : ''}`}
                      aria-label={`${label} ${shortcut}`}
                      aria-pressed={currentTool === tool}
                      title={`${label} (${shortcut})`}
@@ -1283,6 +1287,7 @@ const WorkspaceChromeContent = ({
                   <IconButton
                      icon={MessageCircle}
                      label='新增留言 C'
+                     size={23}
                      active={panel === 'comments'}
                      onClick={() => {
                         setPanel('comments')
@@ -1293,6 +1298,7 @@ const WorkspaceChromeContent = ({
                <IconButton
                   icon={Plus}
                   label='更多架構元件'
+                  size={23}
                   onClick={() => setIsLibrary(!isLibrary)}
                />
             </nav>

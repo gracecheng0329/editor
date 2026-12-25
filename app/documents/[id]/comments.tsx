@@ -29,7 +29,10 @@ type CommentTarget =
    | { kind: 'thread'; id: string; key: number }
    | { kind: 'draft'; anchor: NewCommentAnchor; key: number }
 
-const POPOVER = { width: 340, height: 420, gap: 26, top: 84, panel: 350 }
+// `panel` is the list's width in comments.css plus its offset from the edge and a gap.
+const POPOVER = { width: 340, height: 420, gap: 26, top: 84, panel: 292 }
+// Where the list would cover most of the canvas, the tool leaves it closed. Matches globals.css.
+const ROOM_FOR_LIST = '(min-width: 781px)'
 
 export const DocumentComments = ({ documentId, shareToken, userName }: DocumentCommentsProps) => {
    const editor = useEditor()
@@ -83,6 +86,7 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
       editor.setCurrentTool('select')
       setTarget(null)
       setIsHidden(false)
+      if (!isPlacing && window.matchMedia(ROOM_FOR_LIST).matches) setIsPanelOpen(true)
       setIsPlacing((value) => !value)
    }
    const toggleHidden = () => {
@@ -301,27 +305,34 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
       )
       setMoving(null)
    }
-   const openThread = (thread: CommentThread) => {
+   const showThread = (thread: CommentThread) => {
       setError('')
       setIsPlacing(false)
-      setIsPanelOpen(true)
       setIsHidden(false)
       setTarget({ kind: 'thread', id: thread.id, key: ++draftKey.current })
       const { anchor } = thread
       if (anchor.type === 'object' && shapeIds.has(anchor.objectId)) {
          editor.select(anchor.objectId as TLShapeId)
       }
+      // A pin reached by keyboard can be off screen.
+      const page = anchorPagePoint(editor, anchor, latestPoints.current.get(thread.id))
+      if (!editor.getViewportPageBounds().containsPoint(page)) centerOn(page)
+   }
+   const centerOn = (page: Point) => editor.centerOnPoint(page, { animation: { duration: 200 } })
+   // A card's anchor can also sit under the list it was clicked in.
+   const openThread = (thread: CommentThread) => {
+      showThread(thread)
+      const { anchor } = thread
       const page = anchorPagePoint(editor, anchor, latestPoints.current.get(thread.id))
       const isUnderPanel =
          overlayPoint(editor, page).x > editor.getViewportScreenBounds().w - POPOVER.panel
-      if (isUnderPanel || !editor.getViewportPageBounds().containsPoint(page))
-         editor.centerOnPoint(page, { animation: { duration: 200 } })
+      if (isUnderPanel) centerOn(page)
    }
 
-   // A second click on the open thread's pin closes it; the list stays.
+   // A pin opens only its thread. A second click closes it.
    const handlePinOpen = (thread: CommentThread) => {
       if (openedThread?.id === thread.id) setTarget(null)
-      else openThread(thread)
+      else showThread(thread)
    }
    const draftId = target?.kind === 'thread' ? target.id : 'new'
    const handleDraftChange = useCallback(
