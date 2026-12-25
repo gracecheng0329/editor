@@ -42,6 +42,8 @@ export const CommentMessageEditor = ({
             aria-label='編輯留言內容'
             value={body}
             maxLength={5000}
+            // Text typed after Save would be thrown away.
+            readOnly={isBusy}
             onChange={(event) => setBody(event.target.value)}
             onKeyDown={handleKeyDown}
          />

@@ -72,6 +72,10 @@ export const CommentComposer = ({
    const hasText = draft.length > 0
 
    useEffect(() => textarea.current?.focus(), [])
+   // Its button is gone with the text, so the picker must not come back with the next character.
+   useEffect(() => {
+      if (!hasText) setIsEmojiOpen(false)
+   }, [hasText])
    useEffect(() => onDraftChange({ text: draft, picked }), [draft, picked, onDraftChange])
 
    const insert = (text: string, from: number, to: number) => {
@@ -180,7 +184,7 @@ export const CommentComposer = ({
                {!matches.length && <span>找不到參與者</span>}
             </div>
          )}
-         {hasText && isEmojiOpen && (
+         {isEmojiOpen && (
             <div className='emoji-list'>
                {EMOJIS.map((emoji) => (
                   <button

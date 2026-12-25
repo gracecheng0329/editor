@@ -11,7 +11,7 @@ const readStored = (key: string) => {
 }
 
 // Stored beside message IDs for a thread the reader marked unread by hand.
-const flag = (threadId: string) => `unread:${threadId}`
+const unreadKey = (threadId: string) => `unread:${threadId}`
 
 /**
  * Which messages this user has seen, remembered in this browser only. Until the comment list
@@ -51,20 +51,20 @@ export const useReadComments = (documentId: string, data: CommentList | null) =>
    const ids = read && read.key === key ? read.ids : null
    const isUnread = (thread: CommentThread) =>
       ids !== null &&
-      (ids.has(flag(thread.id)) ||
+      (ids.has(unreadKey(thread.id)) ||
          thread.messages.some((message) => message.authorId !== userId && !ids.has(message.id)))
    const markRead = useCallback(
       (threads: CommentThread[]) =>
          update((ids) => {
             for (const thread of threads) {
-               ids.delete(flag(thread.id))
+               ids.delete(unreadKey(thread.id))
                for (const message of thread.messages) ids.add(message.id)
             }
          }),
       [update],
    )
    const markUnread = useCallback(
-      (thread: CommentThread) => update((ids) => ids.add(flag(thread.id))),
+      (thread: CommentThread) => update((ids) => ids.add(unreadKey(thread.id))),
       [update],
    )
    return { isUnread, markRead, markUnread }

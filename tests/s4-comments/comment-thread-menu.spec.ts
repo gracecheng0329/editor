@@ -48,7 +48,7 @@ test('the thread menu marks unread, copies a link and deletes the thread', async
       await page.goto(`/documents/${id}`)
       const ownPin = page.getByRole('button', { name: '開啟討論串 1' })
       const otherPin = page.getByRole('button', { name: '開啟討論串 2' })
-      const dialog = page.getByRole('dialog', { name: '討論串' })
+      const dialog = page.getByRole('dialog', { name: '討論串', exact: true })
       const options = dialog.getByRole('button', { name: '討論串選項' })
       const choose = async (name: string) => {
          await options.click()
@@ -106,7 +106,7 @@ test('the thread menu marks unread, copies a link and deletes the thread', async
       await expect(editorDialog.getByRole('menuitem', { name: '刪除討論串…' })).toHaveCount(0)
 
       // Only the author gets the message menu, and only the author may change the text.
-      await expect(editorDialog.getByRole('button', { name: '訊息選項' })).toHaveCount(0)
+      await expect(editorDialog.getByRole('button', { name: '留言選項' })).toHaveCount(0)
       const list = async () =>
          (await (await context.request.get(`/api/documents/${id}/comments`)).json()).threads
       const message = (await list()).find((thread: { id: string }) => thread.id === mine)
@@ -123,7 +123,7 @@ test('the thread menu marks unread, copies a link and deletes the thread', async
       await page.reload()
       await ownPin.click()
       const edit = async () => {
-         await dialog.getByRole('button', { name: '訊息選項' }).click()
+         await dialog.getByRole('button', { name: '留言選項' }).click()
          await dialog.getByRole('menuitem', { name: '編輯' }).click()
       }
       const input = dialog.getByRole('textbox', { name: '編輯留言內容' })
@@ -144,6 +144,33 @@ test('the thread menu marks unread, copies a link and deletes the thread', async
       await page.unroute('**/messages/*')
       await dialog.getByRole('button', { name: '儲存' }).click()
       await expect(input).toHaveCount(0)
+      // Focus returns to the menu the edit came from.
+      await expect(dialog.getByRole('button', { name: '留言選項' })).toBeFocused()
+
+      // A slow save must not close an editor opened on another message meanwhile.
+      await context.request.post(`/api/documents/${id}/comments/threads/${mine}/replies`, {
+         headers: { Origin: origin },
+         data: { body: 'second', mentions: [] },
+      })
+      await expect(dialog).toContainText('second')
+      const held = Promise.withResolvers<void>()
+      await page.route('**/messages/*', async (route) => {
+         await held.promise
+         await route.continue()
+      })
+      const menus = dialog.getByRole('button', { name: '留言選項' })
+      await menus.first().click()
+      await dialog.getByRole('menuitem', { name: '編輯' }).click()
+      await input.fill('rewritten once more')
+      await input.press('Enter')
+      await menus.last().click()
+      await dialog.getByRole('menuitem', { name: '編輯' }).click()
+      await expect(input).toHaveValue('second')
+      held.resolve()
+      await expect(dialog).toContainText('rewritten once more')
+      await expect(input).toHaveValue('second')
+      await input.press('Escape')
+      await page.unroute('**/messages/*')
       await expect(dialog).toContainText('rewritten')
       // Everyone else sees the new text.
       await editorPage.reload()
@@ -160,6 +187,14 @@ test('the thread menu marks unread, copies a link and deletes the thread', async
       await confirm.getByRole('button', { name: '取消' }).click()
       await expect(otherPin).toBeVisible()
       await choose('刪除討論串…')
+      // An update arriving behind the dialog must not pull focus off the button about to be used.
+      await confirm.getByRole('button', { name: '刪除', exact: true }).focus()
+      await other.request.post(`/api/documents/${id}/comments/threads/${theirs}/replies`, {
+         headers: { Origin: origin },
+         data: { body: 'arrives meanwhile', mentions: [] },
+      })
+      await expect(dialog).toContainText('arrives meanwhile')
+      await expect(confirm.getByRole('button', { name: '刪除', exact: true })).toBeFocused()
       await confirm.getByRole('button', { name: '刪除', exact: true }).click()
       await expect(otherPin).toHaveCount(0)
       await expect(dialog).toHaveCount(0)
@@ -173,5 +208,50 @@ test('the thread menu marks unread, copies a link and deletes the thread', async
       await anonymous.close()
       await owner.cleanup()
       await editor.cleanup()
+   }
+})
+
+test('editing drops only the mention whose name was removed', async ({ browser }) => {
+   const owner = await registeredUser(true, 'Ann')
+   const editor = await registeredUser(true, 'Anna')
+   const origin = 'http://127.0.0.1:3103'
+   const context = await browser.newContext()
+   try {
+      await context.addCookies(owner.browserCookies().map((cookie) => ({ ...cookie, url: origin })))
+      const headers = { Origin: origin }
+      const created = await context.request.post('/api/documents', {
+         headers,
+         data: { title: 'Mention edit' },
+      })
+      const { id } = await created.json()
+      await owner.client.rpc('set_document_editor', {
+         target_id: id,
+         editor_id: editor.id,
+         enable: true,
+      })
+      const base = `/api/documents/${id}/comments`
+      const { id: threadId } = await (
+         await context.request.post(base, {
+            headers,
+            data: {
+               body: '@Ann @Anna hi',
+               mentions: [owner.id, editor.id],
+               anchor: { type: 'world', x: 0, y: 0 },
+            },
+         })
+      ).json()
+      const read = async () => (await (await context.request.get(base)).json()).threads[0]
+      const message = (await read()).messages[0]
+      const edited = await context.request.patch(
+         `${base}/threads/${threadId}/messages/${message.id}`,
+         { headers, data: { body: '@Anna hi' } },
+      )
+      expect(edited.status()).toBe(200)
+      expect((await read()).messages[0].mentions.map((p: { name: string }) => p.name)).toEqual([
+         'Anna',
+      ])
+   } finally {
+      await context.close()
+      await Promise.all([owner.cleanup(), editor.cleanup()])
    }
 })

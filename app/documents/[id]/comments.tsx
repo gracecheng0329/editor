@@ -70,6 +70,8 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
    const { isUnread, markRead, markUnread } = useReadComments(documentId, data)
    const [notice, setNotice] = useState('')
    const [deletingId, setDeletingId] = useState<string | null>(null)
+   // Stable, because the dialog moves focus again whenever its close handler changes.
+   const cancelDelete = useCallback(() => setDeletingId(null), [])
    // Not `error`, which the next successful read clears.
    const [isLinkMissing, setIsLinkMissing] = useState(false)
    // A copied link names its thread in the address; open it once the list arrives.
@@ -306,8 +308,9 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
       }
    }
    const deleteThread = async (id: string) => {
-      setDeletingId(null)
+      // While another write runs the dialog stays, so the confirmation is not lost.
       if (isBusy) return
+      setDeletingId(null)
       const result = await send(
          `${base}/threads/${encodeURIComponent(id)}`,
          'DELETE',
@@ -393,9 +396,13 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
       : null
    const reading = useRef(openedThread)
    reading.current = openedThread
+   // Remembered across a reconnect, which empties the list and fills it again.
+   const lastReadKey = useRef<string | null>(null)
    useEffect(() => {
       setNotice('')
-      if (readingKey && reading.current) markRead([reading.current])
+      if (!readingKey || !reading.current || readingKey === lastReadKey.current) return
+      lastReadKey.current = readingKey
+      markRead([reading.current])
    }, [readingKey, markRead])
    const showThreadRef = useRef(showThread)
    showThreadRef.current = showThread
@@ -559,7 +566,7 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
                         message='整串留言與回覆會永久刪除，無法復原。'
                         confirmLabel='刪除'
                         onConfirm={() => void deleteThread(deletingId)}
-                        onCancel={() => setDeletingId(null)}
+                        onCancel={cancelDelete}
                      />
                   )}
                   {isLinkMissing && (

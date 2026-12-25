@@ -13,6 +13,9 @@ declare
   author uuid;
   next_revision bigint;
   next_sequence bigint;
+  person record;
+  rest text;
+  kept uuid[] := '{}';
 begin
   access_role := private.document_comment_access_role(target_doc, share_token);
   if auth.uid() is null or not public.document_session_active() or access_role is null then
@@ -36,11 +39,26 @@ begin
     raise exception using errcode = '42501', message = 'comment_edit_denied';
   end if;
 
+  -- Longest name first, each using up one occurrence, so "@Anna" does not keep a mention of "Ann".
+  rest := body;
+  for person in
+    select (item ->> 'id')::uuid as id, '@' || (item ->> 'name') as label
+    from private.document_comment_messages m, jsonb_array_elements(m.mentions) item
+    where m.id = target_message
+    order by length(item ->> 'name') desc
+  loop
+    if position(person.label in rest) > 0 then
+      rest := overlay(rest placing '' from position(person.label in rest) for length(person.label));
+      kept := kept || person.id;
+    end if;
+  end loop;
+
   update private.document_comment_messages m
   set body = btrim(edit_document_comment_message.body),
       mentions = coalesce((
-        select jsonb_agg(person) from jsonb_array_elements(m.mentions) person
-        where position('@' || (person ->> 'name') in edit_document_comment_message.body) > 0
+        select jsonb_agg(item order by position) from jsonb_array_elements(m.mentions)
+          with ordinality as stored(item, position)
+        where (item ->> 'id')::uuid = any(kept)
       ), '[]'::jsonb)
   where m.id = target_message;
 

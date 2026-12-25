@@ -388,6 +388,9 @@
    resize: vertical;
    font-size: 13px;
 }
+.comment-popover .message-editor textarea:focus-visible {
+   box-shadow: 0 0 0 3px rgba(152, 100, 232, 0.25);
+}
 .message-editor > div {
    display: flex;
    justify-content: flex-end;

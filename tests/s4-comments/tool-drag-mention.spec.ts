@@ -51,6 +51,11 @@ test('place a comment with the tool, mention a person, then drag the pin', async
       await page.getByLabel('留言內容').press('Backspace')
       await expect(mention).toHaveCount(0)
       await page.getByLabel('留言內容').fill(' ')
+      // An emptied box forgets its open picker.
+      await emoji.click()
+      await page.getByLabel('留言內容').fill('')
+      await page.getByLabel('留言內容').fill(' ')
+      await expect(emoji).toHaveAttribute('aria-expanded', 'false')
 
       // Typing straight after an insert must continue behind it.
       await emoji.click()

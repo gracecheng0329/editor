@@ -85,8 +85,17 @@ export const CommentPopover = ({
    const [opener] = useState(() => document.activeElement)
    const [editingId, setEditingId] = useState<string | null>(null)
    const handleSave = async (message: CommentMessage, body: string) => {
-      if (body === message.body || (await onEditMessage(message, body))) setEditingId(null)
+      if (body !== message.body && !(await onEditMessage(message, body))) return
+      // Another message may have been opened for editing while this one was saving.
+      setEditingId((current) => (current === message.id ? null : current))
    }
+   const lastEditedId = useRef<string | null>(null)
+   useEffect(() => {
+      const previous = lastEditedId.current
+      lastEditedId.current = editingId
+      if (editingId || !previous || document.activeElement !== document.body) return
+      root.current?.querySelector<HTMLElement>(`[data-message='${previous}'] button`)?.focus()
+   }, [editingId])
    useEffect(() => {
       const element = root.current
       if (!element?.contains(document.activeElement)) element?.focus()
@@ -149,7 +158,7 @@ export const CommentPopover = ({
          {thread && (
             <div className='popover-messages'>
                {thread.messages.map((message) => (
-                  <div className='comment-message' key={message.id}>
+                  <div className='comment-message' data-message={message.id} key={message.id}>
                      <CommentAvatar name={message.author} id={message.authorId} />
                      <div>
                         <CommentByline author={message.author} createdAt={message.createdAt} />
@@ -166,7 +175,7 @@ export const CommentPopover = ({
                      </div>
                      {editorId !== null && message.authorId === editorId && (
                         <CommentMenu
-                           label='訊息選項'
+                           label='留言選項'
                            items={[{ label: '編輯', onSelect: () => setEditingId(message.id) }]}
                         />
                      )}
