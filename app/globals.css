@@ -698,12 +698,11 @@ kbd {
 .history-controls {
    display: flex;
    align-items: center;
-   padding: 7px 5px;
-   border-radius: 11px;
+   gap: 5px;
+   padding: 7px;
+   border-radius: 13px;
 }
 .history-controls .icon-button {
-   width: 31px;
-   height: 36px;
    color: #9a909f;
 }
 .drawing-toolbar {
@@ -716,7 +715,10 @@ kbd {
       0 6px 24px #34234d09,
       0 1px 3px #34234d06;
 }
-.tool-button {
+.tool-button,
+.drawing-toolbar .icon-button,
+.drawing-toolbar .comment-tool,
+.history-controls .icon-button {
    display: flex;
    flex-direction: column;
    align-items: center;
@@ -724,8 +726,23 @@ kbd {
    gap: 5px;
    width: 43px;
    height: 49px;
+   margin: 0;
+   padding: 0;
    border-radius: 8px;
+}
+.tool-button {
    color: #787080;
+}
+/* A label line under the buttons that have no letter keeps every icon level. */
+.drawing-toolbar .icon-button::after,
+.drawing-toolbar .comment-tool::after,
+.history-controls .icon-button::after {
+   content: "\00a0";
+   font-size: 8px;
+   opacity: 0.5;
+}
+.drawing-toolbar [aria-label="新增留言 C"]::after {
+   content: "C";
 }
 .tool-button:hover {
    background: #f7f3fc;
@@ -740,14 +757,8 @@ kbd {
    font-size: 8px;
    opacity: 0.5;
 }
-.tool-group-start {
-   margin-left: 7px;
-}
 .drawing-toolbar .divider {
-   margin: 8px 4px;
-}
-.drawing-toolbar .icon-button {
-   width: 36px;
+   margin: 8px 0;
 }
 .canvas-footer {
    position: absolute;
@@ -1559,22 +1570,11 @@ kbd {
       gap: 3px;
       padding: 5px;
    }
-   .tool-button {
-      width: 35px;
+   .tool-button,
+   .drawing-toolbar .icon-button,
+   .drawing-toolbar .comment-tool {
+      width: 33px;
       height: 45px;
-   }
-   .tool-button > svg {
-      width: 20px;
-   }
-   .drawing-toolbar .icon-button {
-      width: 30px;
-   }
-   .drawing-toolbar .divider {
-      margin-left: 2px;
-      margin-right: 2px;
-   }
-   .tool-group-start {
-      margin-left: 1px;
    }
    .selection-inspector {
       top: 84px;
@@ -1641,11 +1641,10 @@ kbd {
       gap: 0;
       padding: 5px;
    }
-   .tool-button {
-      width: 32px;
-   }
-   .drawing-toolbar .icon-button {
-      width: 27px;
+   .tool-button,
+   .drawing-toolbar .icon-button,
+   .drawing-toolbar .comment-tool {
+      width: 31px;
    }
    .drawing-toolbar .divider {
       margin-left: 1px;
