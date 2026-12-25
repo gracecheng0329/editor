@@ -64,9 +64,10 @@ test('AC-15 portfolio: five Chromium sessions, 500 objects, five minutes and liv
             await expect(page.getByLabel('畫布節點').getByRole('listitem')).toHaveCount(300)
             await expect(page.getByLabel('畫布連線').getByRole('listitem')).toHaveCount(100)
             await expect(page.getByLabel('畫布筆畫').getByRole('listitem')).toHaveCount(100)
+            // Before the selection, which the helper's Escape would clear.
+            await openCommentList(page)
             await page.getByRole('button', { name: `選取 Load node ${index}`, exact: true }).click()
             await saved(page)
-            await openCommentList(page)
             await expect(page.getByText('即時更新已連線', { exact: true })).toBeVisible()
          }),
       )

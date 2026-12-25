@@ -382,6 +382,9 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
       },
       [draftId],
    )
+   // With the tool there to open the list, the bar needs no button of its own. Hidden while the
+   // first read is under way, and back if it fails, since the tool then never appears.
+   const isToolOpeningList = toolSlot !== null && (canWrite || (!data && !error))
    const viewport = editor.getViewportScreenBounds()
    const pagePoint = (thread: CommentThread) =>
       moving?.id === thread.id
@@ -456,10 +459,9 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
       <>
          <button
             type='button'
-            // The bottom comment tool opens the list too, so a wide screen drops this button. A share
-            // viewer has no such tool, and on a phone the tool leaves the list closed.
+            // A phone keeps it, because there the tool leaves the list closed.
             className={`icon-button ${isPanelOpen ? 'is-active' : ''} ${
-               toolSlot && data?.canWrite !== false ? 'is-narrow-only' : ''
+               isToolOpeningList ? 'is-narrow-only' : ''
             }`}
             aria-label='留言討論'
             aria-pressed={isPanelOpen}
