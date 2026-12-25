@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { openCommentList } from '../comment-list'
 import { admin, registeredUser } from '../s1/sharing-fixtures'
 
 test('comment API rejects a document request without a session or share link', async ({
@@ -255,7 +256,7 @@ test('separate document pages receive and persist a real shared discussion', asy
       ])
       await expect(ownerPage.getByLabel('文件畫布')).toBeVisible()
       await expect(viewerPage.getByLabel('分享畫布')).toBeVisible()
-      await ownerPage.getByRole('button', { name: '留言討論' }).click()
+      await openCommentList(ownerPage)
       await viewerPage.getByRole('button', { name: '留言討論' }).click()
       await expect(ownerPage.getByText('即時更新已連線')).toBeVisible()
       await expect(viewerPage.getByText('即時更新已連線')).toBeVisible()
@@ -305,7 +306,7 @@ test('separate document pages receive and persist a real shared discussion', asy
 
       await ownerPage.reload()
       await expect(ownerPage.getByLabel('文件畫布')).toBeVisible()
-      await ownerPage.getByRole('button', { name: '留言討論' }).click()
+      await openCommentList(ownerPage)
       await expect(ownerPage.getByText(firstMessage)).toBeVisible()
       await ownerPage.locator('.thread-open').click()
       await expect(ownerPage.getByText(replyMessage)).toBeVisible()

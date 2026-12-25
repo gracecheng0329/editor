@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { assessLoad } from '../../scripts/portfolio-acceptance.mjs'
+import { openCommentList } from '../comment-list'
 import {
    addNode,
    canvasState,
@@ -63,9 +64,10 @@ test('AC-15 portfolio: five Chromium sessions, 500 objects, five minutes and liv
             await expect(page.getByLabel('畫布節點').getByRole('listitem')).toHaveCount(300)
             await expect(page.getByLabel('畫布連線').getByRole('listitem')).toHaveCount(100)
             await expect(page.getByLabel('畫布筆畫').getByRole('listitem')).toHaveCount(100)
+            // Before the selection, which the helper's Escape would clear.
+            await openCommentList(page)
             await page.getByRole('button', { name: `選取 Load node ${index}`, exact: true }).click()
             await saved(page)
-            await page.getByRole('button', { name: '留言討論', exact: true }).click()
             await expect(page.getByText('即時更新已連線', { exact: true })).toBeVisible()
          }),
       )
@@ -174,7 +176,7 @@ test('AC-15 portfolio: five Chromium sessions, 500 objects, five minutes and liv
             await openTools(page)
             await expect.poll(() => canvasState(page)).toEqual(reference)
             await saved(page)
-            await page.getByRole('button', { name: '留言討論', exact: true }).click()
+            await openCommentList(page)
             await expect(page.locator('.thread-card')).toHaveCount(150)
          }),
       )

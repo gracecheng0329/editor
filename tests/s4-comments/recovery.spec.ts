@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { openCommentList } from '../comment-list'
 import { anonymous, registeredUser } from '../s1/sharing-fixtures'
 
 test('every comment subscription lease bounds revoked capabilities to 45 seconds', async ({
@@ -62,7 +63,7 @@ test('formal discussion receives changes after a Realtime heartbeat without wait
          } else await route.continue()
       })
       await page.goto(`/documents/${id}`)
-      await page.getByRole('button', { name: '留言討論' }).click()
+      await openCommentList(page)
       await expect(page.getByText('Before subscribing', { exact: true })).toBeVisible()
       await expect(page.getByText('即時更新已連線')).toBeVisible()
 
@@ -137,7 +138,7 @@ test('formal discussion recovers failed connection and missed messages, then cle
       await page.locator('.thread-open').click()
       const popover = page.getByRole('dialog', { name: '討論串' })
       await expect(popover.getByText('Persisted missed reply', { exact: true })).toHaveCount(1)
-      await page.getByRole('button', { name: '重新連線留言' }).click()
+      await page.evaluate(() => window.dispatchEvent(new Event('online')))
       await expect(page.getByText('即時更新已連線')).toBeVisible()
       await expect(popover.getByText(body, { exact: true })).toHaveCount(1)
       await ownerContext.addCookies(
@@ -321,7 +322,7 @@ test('delayed authoritative reads and repeated notifications cannot roll discuss
       )
       const page = await context.newPage()
       await page.goto(`/documents/${id}`)
-      await page.getByRole('button', { name: '留言討論' }).click()
+      await openCommentList(page)
       await expect(page.getByText('Original content', { exact: true })).toBeVisible()
       await expect(page.getByText('即時更新已連線')).toBeVisible()
       await page.locator('.thread-open').click()
@@ -355,7 +356,7 @@ test('delayed authoritative reads and repeated notifications cannot roll discuss
       release()
       await expect(page.getByText('Latest reply A', { exact: true })).toHaveCount(1)
       await expect(page.getByText('Latest reply B', { exact: true })).toHaveCount(1)
-      await page.getByRole('button', { name: '重新連線留言' }).click()
+      await page.evaluate(() => window.dispatchEvent(new Event('online')))
       await expect(page.getByText('即時更新已連線')).toBeVisible()
       await expect(page.getByText('Latest reply B', { exact: true })).toHaveCount(1)
       const final = await request.get(path, { headers: owner.headers })

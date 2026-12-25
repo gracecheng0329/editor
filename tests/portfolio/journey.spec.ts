@@ -1,4 +1,5 @@
 import { expect, type WebSocketRoute } from '@playwright/test'
+import { openCommentList } from '../comment-list'
 import { addNode, createSharedDocument, evidence, openTools, saved, target, test } from './fixtures'
 
 test('portfolio: create, share, invite, collaborate, reconnect, discuss, preview and restore', async ({
@@ -60,11 +61,7 @@ test('portfolio: create, share, invite, collaborate, reconnect, discuss, preview
          }),
       )
 
-      await Promise.all(
-         [owner, editor].map((page) =>
-            page.getByRole('button', { name: '留言討論', exact: true }).click(),
-         ),
-      )
+      await Promise.all([owner, editor].map((page) => openCommentList(page)))
       await Promise.all(
          [owner, editor].map((page) =>
             expect(page.getByText('即時更新已連線', { exact: true })).toBeVisible(),
@@ -131,7 +128,7 @@ test('portfolio: create, share, invite, collaborate, reconnect, discuss, preview
       await expect(owner.getByLabel('畫布節點')).not.toContainText('Old generation draft')
       await expect(owner.getByLabel('畫布節點')).not.toContainText('After milestone')
       await saved(owner)
-      await owner.getByRole('button', { name: '留言討論', exact: true }).click()
+      await openCommentList(owner)
       await owner.getByRole('button', { name: '篩選留言', exact: true }).click()
       await owner.getByRole('button', { name: '已解決', exact: true }).click()
       await owner.locator('.thread-card .thread-open').click()

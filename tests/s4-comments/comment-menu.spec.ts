@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { openCommentList } from '../comment-list'
 import { registeredUser } from '../s1/sharing-fixtures'
 
 test('the settings menu hides comments and marks them all as read', async ({ browser }) => {
@@ -39,7 +40,7 @@ test('the settings menu hides comments and marks them all as read', async ({ bro
       const unread = panel.getByText('未讀', { exact: true })
       const settings = panel.getByRole('button', { name: '留言設定' })
       const markAll = panel.getByRole('menuitem', { name: '全部標為已讀' })
-      await page.getByRole('button', { name: '留言討論' }).click()
+      await openCommentList(page)
       // One's own comment is never unread.
       await expect(unread).toHaveCount(2)
 
@@ -113,7 +114,7 @@ test('the settings menu hides comments and marks them all as read', async ({ bro
 
       // Read marks survive a reload; a new thread is unread.
       await page.reload()
-      await page.getByRole('button', { name: '留言討論' }).click()
+      await openCommentList(page)
       await expect(panel.locator('.thread-card')).toHaveCount(3)
       await expect(unread).toHaveCount(0)
       await comment(other.request, 800, 'a later one')

@@ -172,13 +172,16 @@ export const CommentPanel = ({
                </div>
             )}
          </div>
-         <footer className='comment-realtime-status' role='status'>
-            <span>{realtime}</span>
-            <button type='button' onClick={onReconnect}>
-               重新連線留言
-            </button>
-            {error && <span role='alert'>{error}</span>}
-         </footer>
+         {/* Announced, not shown: a healthy connection needs no line of its own. */}
+         <output className='comment-connection-status'>{realtime}</output>
+         {error && (
+            <footer className='comment-realtime-status'>
+               <span role='alert'>{error}</span>
+               <button type='button' onClick={onReconnect}>
+                  重新連線留言
+               </button>
+            </footer>
+         )}
          {!canWrite && (
             <div className='comment-readonly-note'>
                匿名觀看者可閱讀討論；登入並持有效分享連結後可留言或回覆。
