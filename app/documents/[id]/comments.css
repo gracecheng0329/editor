@@ -402,3 +402,27 @@
 .message-editor > div > button:disabled {
    opacity: 0.4;
 }
+
+/* Empty, the box is a single pill with the send button inside it. */
+.comment-popover .comment-composer.is-empty {
+   display: flex;
+   flex-wrap: wrap;
+   align-items: center;
+   border-radius: 24px;
+}
+.comment-popover .comment-composer.is-empty textarea {
+   flex: 1;
+   width: auto;
+   min-width: 0;
+   min-height: 0;
+   height: 44px;
+   padding: 12px 14px;
+}
+.comment-popover .comment-composer.is-empty .composer-footer {
+   padding: 0 7px 0 0;
+   border-top: 0;
+}
+.comment-popover .comment-composer .composer-send:disabled {
+   background: #d6d4da;
+   opacity: 1;
+}

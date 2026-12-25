@@ -41,11 +41,22 @@ test('place a comment with the tool, mention a person, then drag the pin', async
       await page.mouse.click(700, 300)
       await expect(tool).toHaveAttribute('aria-pressed', 'false')
 
+      // Emoji and mention wait for something to be typed.
+      const emoji = page.getByRole('button', { name: '插入表情符號' })
+      const mention = page.getByRole('button', { name: '標記人名' })
+      await expect(emoji).toHaveCount(0)
+      await expect(mention).toHaveCount(0)
+      await page.getByLabel('留言內容').fill('x')
+      await expect(mention).toBeVisible()
+      await page.getByLabel('留言內容').press('Backspace')
+      await expect(mention).toHaveCount(0)
+      await page.getByLabel('留言內容').fill(' ')
+
       // Typing straight after an insert must continue behind it.
-      await page.getByRole('button', { name: '插入表情符號' }).click()
+      await emoji.click()
       await page.getByRole('button', { name: '👍' }).click()
       await page.getByLabel('留言內容').pressSequentially(' ok ')
-      await expect(page.getByLabel('留言內容')).toHaveValue('👍 ok ')
+      await expect(page.getByLabel('留言內容')).toHaveValue(' 👍 ok ')
 
       // Typing "@" is plain text; only the button offers people.
       await page.getByLabel('留言內容').fill('')
@@ -56,8 +67,8 @@ test('place a comment with the tool, mention a person, then drag the pin', async
       await tool.click()
       await page.mouse.click(700, 300)
       await expect(page.getByLabel('留言內容')).toHaveValue('請@Pin e')
-      await page.getByLabel('留言內容').fill('')
-      await page.getByRole('button', { name: '標記人名' }).click()
+      await page.getByLabel('留言內容').fill(' ')
+      await mention.click()
       await page.getByRole('option', { name: /Pin editor/ }).click()
       await page.getByLabel('留言內容').pressSequentially('please look')
       await page.keyboard.press('Enter')
