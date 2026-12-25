@@ -138,7 +138,7 @@ test('formal discussion recovers failed connection and missed messages, then cle
       await page.locator('.thread-open').click()
       const popover = page.getByRole('dialog', { name: '討論串' })
       await expect(popover.getByText('Persisted missed reply', { exact: true })).toHaveCount(1)
-      await page.getByRole('button', { name: '重新連線留言' }).click()
+      await page.evaluate(() => window.dispatchEvent(new Event('online')))
       await expect(page.getByText('即時更新已連線')).toBeVisible()
       await expect(popover.getByText(body, { exact: true })).toHaveCount(1)
       await ownerContext.addCookies(
@@ -356,7 +356,7 @@ test('delayed authoritative reads and repeated notifications cannot roll discuss
       release()
       await expect(page.getByText('Latest reply A', { exact: true })).toHaveCount(1)
       await expect(page.getByText('Latest reply B', { exact: true })).toHaveCount(1)
-      await page.getByRole('button', { name: '重新連線留言' }).click()
+      await page.evaluate(() => window.dispatchEvent(new Event('online')))
       await expect(page.getByText('即時更新已連線')).toBeVisible()
       await expect(page.getByText('Latest reply B', { exact: true })).toHaveCount(1)
       const final = await request.get(path, { headers: owner.headers })

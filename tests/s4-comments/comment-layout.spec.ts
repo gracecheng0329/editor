@@ -46,6 +46,24 @@ test('the bottom bar lines up, and the list fits the screen it opens on', async 
       await expect(listButton).toBeVisible()
       await page.setViewportSize({ width: 1280, height: 720 })
 
+      // With the list unreadable there is no tool, so the button stays to reach the retry.
+      const retry = panel.getByRole('button', { name: '重新連線留言' })
+      await page.route('**/comments', (route) =>
+         route.request().method() === 'GET'
+            ? route.fulfill({ status: 503, body: '{}' })
+            : route.continue(),
+      )
+      await page.reload()
+      await listButton.click()
+      await expect(retry).toBeVisible()
+      await page.unroute('**/comments')
+      await retry.click()
+      await expect(tool).toBeVisible()
+      await expect(listButton).toBeHidden()
+      // A healthy list has no status line under it.
+      await expect(retry).toHaveCount(0)
+      await panel.getByRole('button', { name: '關閉留言面板' }).click()
+
       // A card brings its anchor out from under the list.
       await openCommentList(page)
       await expect(panel).toBeVisible()
