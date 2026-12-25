@@ -86,10 +86,19 @@ export const CommentPanel = ({
                <ListFilter size={18} />
             </button>
             <CommentMenu
-               isHidden={isHidden}
-               hasUnread={threads.some(isUnread)}
-               onToggleHidden={onToggleHidden}
-               onMarkAllRead={onMarkAllRead}
+               label='留言設定'
+               items={[
+                  {
+                     label: isHidden ? '顯示留言' : '隱藏留言',
+                     shortcut: '⇧C',
+                     onSelect: onToggleHidden,
+                  },
+                  {
+                     label: '全部標為已讀',
+                     disabled: !threads.some(isUnread),
+                     onSelect: onMarkAllRead,
+                  },
+               ]}
             />
             <button
                type='button'

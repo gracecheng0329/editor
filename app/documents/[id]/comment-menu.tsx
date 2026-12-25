@@ -3,19 +3,20 @@
 import { Ellipsis } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
-type CommentMenuProps = {
-   isHidden: boolean
-   hasUnread: boolean
-   onToggleHidden: () => void
-   onMarkAllRead: () => void
+type CommentMenuItem = {
+   label: string
+   shortcut?: string
+   disabled?: boolean
+   onSelect: () => void
 }
 
-export const CommentMenu = ({
-   isHidden,
-   hasUnread,
-   onToggleHidden,
-   onMarkAllRead,
-}: CommentMenuProps) => {
+type CommentMenuProps = {
+   /** The accessible name of the three-dot button and its menu. */
+   label: string
+   items: CommentMenuItem[]
+}
+
+export const CommentMenu = ({ label, items }: CommentMenuProps) => {
    const [isOpen, setIsOpen] = useState(false)
    const root = useRef<HTMLDivElement>(null)
    const trigger = useRef<HTMLButtonElement>(null)
@@ -23,7 +24,7 @@ export const CommentMenu = ({
       setIsOpen(false)
       trigger.current?.focus()
    }
-   const items = () => [
+   const enabledItems = () => [
       ...(root.current?.querySelectorAll<HTMLButtonElement>('[role=menuitem]:enabled') ?? []),
    ]
    useEffect(() => {
@@ -46,7 +47,7 @@ export const CommentMenu = ({
       if (!step) return
       event.preventDefault()
       event.stopPropagation()
-      const enabled = items()
+      const enabled = enabledItems()
       const index = enabled.indexOf(document.activeElement as HTMLButtonElement)
       enabled[(index + step + enabled.length) % enabled.length]?.focus()
    }
@@ -60,7 +61,7 @@ export const CommentMenu = ({
             ref={trigger}
             type='button'
             className={`icon-button ${isOpen ? 'is-active' : ''}`}
-            aria-label='留言設定'
+            aria-label={label}
             aria-haspopup='menu'
             aria-expanded={isOpen}
             onClick={() => setIsOpen((open) => !open)}
@@ -71,21 +72,21 @@ export const CommentMenu = ({
             <div
                className='comment-menu-list floating-surface'
                role='menu'
-               aria-label='留言設定'
+               aria-label={label}
                onKeyDown={handleKeyDown}
             >
-               <button type='button' role='menuitem' onClick={choose(onToggleHidden)}>
-                  {isHidden ? '顯示留言' : '隱藏留言'}
-                  <kbd>⇧C</kbd>
-               </button>
-               <button
-                  type='button'
-                  role='menuitem'
-                  disabled={!hasUnread}
-                  onClick={choose(onMarkAllRead)}
-               >
-                  全部標為已讀
-               </button>
+               {items.map((item) => (
+                  <button
+                     type='button'
+                     role='menuitem'
+                     key={item.label}
+                     disabled={item.disabled}
+                     onClick={choose(item.onSelect)}
+                  >
+                     {item.label}
+                     {item.shortcut && <kbd>{item.shortcut}</kbd>}
+                  </button>
+               ))}
             </div>
          )}
       </div>

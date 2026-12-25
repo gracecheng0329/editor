@@ -68,8 +68,14 @@ export const CommentComposer = ({
    // Once the typed text has a space and matches nobody, it is ordinary text again.
    const isListOpen = query !== null && (matches.length > 0 || !/\s/.test(query.text))
    const self = participants.find((person) => person.name === userName)
+   // An empty box is one line; emoji and mention appear once there is something typed.
+   const hasText = draft.length > 0
 
    useEffect(() => textarea.current?.focus(), [])
+   // Its button is gone with the text, so the picker must not come back with the next character.
+   useEffect(() => {
+      if (!hasText) setIsEmojiOpen(false)
+   }, [hasText])
    useEffect(() => onDraftChange({ text: draft, picked }), [draft, picked, onDraftChange])
 
    const insert = (text: string, from: number, to: number) => {
@@ -134,7 +140,7 @@ export const CommentComposer = ({
 
    return (
       <form
-         className='comment-composer'
+         className={`comment-composer ${hasText ? '' : 'is-empty'}`}
          onSubmit={(event) => {
             event.preventDefault()
             void submit()
@@ -146,7 +152,7 @@ export const CommentComposer = ({
             aria-label='留言內容'
             placeholder={placeholder}
             maxLength={5000}
-            rows={2}
+            rows={hasText ? 2 : 1}
             value={draft}
             onKeyDown={handleKeyDown}
             onChange={(event) => {
@@ -195,23 +201,27 @@ export const CommentComposer = ({
             </div>
          )}
          <div className='composer-footer'>
-            <button
-               type='button'
-               className='icon-button'
-               aria-label='插入表情符號'
-               aria-expanded={isEmojiOpen}
-               onClick={() => setIsEmojiOpen((open) => !open)}
-            >
-               <Smile size={17} />
-            </button>
-            <button
-               type='button'
-               className='icon-button'
-               aria-label='標記人名'
-               onClick={handleMentionButton}
-            >
-               <AtSign size={17} />
-            </button>
+            {hasText && (
+               <>
+                  <button
+                     type='button'
+                     className='icon-button'
+                     aria-label='插入表情符號'
+                     aria-expanded={isEmojiOpen}
+                     onClick={() => setIsEmojiOpen((open) => !open)}
+                  >
+                     <Smile size={17} />
+                  </button>
+                  <button
+                     type='button'
+                     className='icon-button'
+                     aria-label='標記人名'
+                     onClick={handleMentionButton}
+                  >
+                     <AtSign size={17} />
+                  </button>
+               </>
+            )}
             <button
                type='submit'
                className='composer-send'
