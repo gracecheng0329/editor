@@ -11,6 +11,7 @@ type CommentPinProps = {
    number: number
    position: Point
    isSelected: boolean
+   isUnread: boolean
    onOpen: () => void
    /** Positions are client coordinates, adjusted to the pin's centre. */
    onDrag: (client: Point) => void
@@ -23,6 +24,7 @@ export const CommentPin = ({
    number,
    position,
    isSelected,
+   isUnread,
    onOpen,
    onDrag,
    onDrop,
@@ -75,10 +77,11 @@ export const CommentPin = ({
    return (
       <button
          type='button'
-         className={`comment-pin ${isSelected ? 'selected' : ''} ${thread.status === 'resolved' ? 'resolved' : ''} ${isDragging ? 'dragging' : ''}`}
+         className={`comment-pin ${isSelected ? 'selected' : ''} ${thread.status === 'resolved' ? 'resolved' : ''} ${isDragging ? 'dragging' : ''} ${isUnread ? 'unread' : ''}`}
          style={{ left: position.x, top: position.y }}
          aria-label={`開啟討論串 ${number}`}
          aria-expanded={isSelected}
+         aria-description={isUnread ? '未讀' : undefined}
          onPointerDown={handlePointerDown}
          onPointerMove={handlePointerMove}
          onPointerUp={handlePointerUp}

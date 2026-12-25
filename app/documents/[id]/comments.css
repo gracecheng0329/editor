@@ -354,3 +354,51 @@
 .side-panel.comment-panel {
    width: min(264px, calc(100vw - 24px));
 }
+
+.canvas-comment-pins .comment-pin.unread {
+   border-color: #8653e8;
+   background: #8653e8;
+}
+.popover-notice {
+   padding: 8px 16px 0;
+   font-size: 11px;
+   color: #7a45dd;
+}
+
+/* The workspace stretches every block in a message; the menu button stays its own width. */
+.comment-popover .comment-message > .comment-menu {
+   flex: none;
+   align-self: flex-start;
+}
+/* Beside its button, so the scrolling list does not clip it. */
+.comment-message .comment-menu-list {
+   top: 0;
+   right: calc(100% + 4px);
+   width: 120px;
+}
+.comment-popover .message-editor textarea {
+   display: block;
+   width: 100%;
+   min-height: 52px;
+   margin-top: 6px;
+   padding: 8px 10px;
+   border: 1px solid #9864e8;
+   border-radius: 9px;
+   outline: 0;
+   resize: vertical;
+   font-size: 13px;
+}
+.message-editor > div {
+   display: flex;
+   justify-content: flex-end;
+   gap: 12px;
+   margin-top: 6px;
+   font-size: 12px;
+}
+.message-editor > div > button:last-child {
+   color: #7a45dd;
+   font-weight: 600;
+}
+.message-editor > div > button:disabled {
+   opacity: 0.4;
+}

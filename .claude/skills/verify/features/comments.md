@@ -10,6 +10,7 @@ Anyone with read access can see anchored discussion threads on a document's canv
 - `move` — drag a pin; dropping it on an object re-anchors it there. Owner and editor move any thread, a viewer only their own.
 - `resolve` / `reopen` — toggle a thread's status.
 - `panel` — list, search and filter threads.
+- `thread-menu` — "討論串選項" in the popover marks a thread unread or read (an unread pin is filled purple), copies a `?thread=<id>` link, and deletes the thread after a confirmation (its starter or the document owner only).
 - `readonly-view` — a reader without write access sees threads but no tool or composer.
 
 ## How to get to it (user POV)

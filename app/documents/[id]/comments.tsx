@@ -4,6 +4,7 @@ import { MessageCircle } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { type TLShapeId, useEditor, useValue } from 'tldraw'
+import { ConfirmModal } from '@/app/web/whiteboard/workspace-surfaces'
 import { COMMENT_TOOL_EVENT } from '@/lib/comment-tool'
 import { anchorAt, anchorPagePoint, anchorUnderPoint, overlayPoint } from './comment-anchor'
 import { CommentComposer, type CommentDraft } from './comment-composer'
@@ -66,7 +67,13 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
       thread.id === pending?.id ? { ...thread, status: pending.status } : thread,
    )
    const canWrite = data?.canWrite ?? false
-   const { isUnread, markRead } = useReadComments(documentId, data)
+   const { isUnread, markRead, markUnread } = useReadComments(documentId, data)
+   const [notice, setNotice] = useState('')
+   const [deletingId, setDeletingId] = useState<string | null>(null)
+   // Not `error`, which the next successful read clears.
+   const [isLinkMissing, setIsLinkMissing] = useState(false)
+   // A copied link names its thread in the address; open it once the list arrives.
+   const linkedId = useRef(new URLSearchParams(window.location.search).get('thread'))
    const base = `/api/documents/${encodeURIComponent(documentId)}/comments`
    const shapeIds = new Set<string>(shapes.map((shape) => shape.id))
    const missingThreadIds = new Set(
@@ -219,7 +226,7 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
 
    const send = async (
       url: string,
-      method: 'POST' | 'PATCH',
+      method: 'POST' | 'PATCH' | 'DELETE',
       body: object,
       failure: string,
       onAccepted?: () => void,
@@ -287,6 +294,35 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
       )
       if (!result) setStatusChange(null)
    }
+   const copyLink = async (thread: CommentThread) => {
+      // The hash stays: on a Share Link it is what grants the reader access.
+      const link = new URL(window.location.href)
+      link.searchParams.set('thread', thread.id)
+      try {
+         await navigator.clipboard.writeText(link.href)
+         setNotice('已複製連結')
+      } catch {
+         setNotice('無法複製連結，請允許使用剪貼簿後重試。')
+      }
+   }
+   const deleteThread = async (id: string) => {
+      setDeletingId(null)
+      if (isBusy) return
+      const result = await send(
+         `${base}/threads/${encodeURIComponent(id)}`,
+         'DELETE',
+         {},
+         '討論串沒有刪除',
+      )
+      if (!result) return
+      drafts.current.delete(id)
+      setTarget((current) => (current?.kind === 'thread' && current.id === id ? null : current))
+   }
+   const editMessage = async (threadId: string, messageId: string, body: string) => {
+      if (isBusy) return false
+      const url = `${base}/threads/${encodeURIComponent(threadId)}/messages/${encodeURIComponent(messageId)}`
+      return Boolean(await send(url, 'PATCH', { body }, '留言沒有更新'))
+   }
    // The pin and its popover are both drawn from `moving`, so they travel together.
    const dragThread = (thread: CommentThread, client: Point) => {
       if (!isBusy) setMoving({ id: thread.id, page: editor.screenToPage(client) })
@@ -350,14 +386,42 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
          : anchorPagePoint(editor, thread.anchor, latestPoints.current.get(thread.id))
    const openedThread =
       target?.kind === 'thread' ? (threads.find((thread) => thread.id === target.id) ?? null) : null
-   // A thread on screen is being read, replies that arrive meanwhile included.
+   // Opening a thread reads it, and so does a reply arriving while it is open. Keyed on those
+   // two, so a thread marked unread from its own menu stays unread.
+   const readingKey = openedThread
+      ? `${target?.key}:${openedThread.id}:${openedThread.messages.length}`
+      : null
+   const reading = useRef(openedThread)
+   reading.current = openedThread
    useEffect(() => {
-      if (openedThread) markRead([openedThread])
-   }, [openedThread, markRead])
+      setNotice('')
+      if (readingKey && reading.current) markRead([reading.current])
+   }, [readingKey, markRead])
+   const showThreadRef = useRef(showThread)
+   showThreadRef.current = showThread
+   useEffect(() => {
+      const id = linkedId.current
+      if (!id || !data) return
+      linkedId.current = null
+      const url = new URL(window.location.href)
+      url.searchParams.delete('thread')
+      window.history.replaceState(window.history.state, '', url)
+      const thread = data.threads.find((item) => item.id === id)
+      if (thread) showThreadRef.current(thread)
+      else setIsLinkMissing(true)
+   }, [data])
+   useEffect(() => {
+      if (!isLinkMissing) return
+      const timer = window.setTimeout(() => setIsLinkMissing(false), 8000)
+      return () => window.clearTimeout(timer)
+   }, [isLinkMissing])
    const openedPage =
       target?.kind === 'draft'
          ? anchorPagePoint(editor, target.anchor)
          : openedThread && pagePoint(openedThread)
+   // The person who started a thread and the document owner may delete it.
+   const canDelete = (thread: CommentThread) =>
+      canWrite && (data?.role === 'owner' || thread.messages[0]?.authorId === data?.userId)
    const popoverPosition = (page: Point) => {
       const point = overlayPoint(editor, page)
       const width = viewport.w - (isPanelOpen ? POPOVER.panel : 0)
@@ -430,6 +494,7 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
                            number={threads.length - index}
                            position={overlayPoint(editor, pagePoint(thread))}
                            isSelected={openedThread?.id === thread.id}
+                           isUnread={isUnread(thread)}
                            onOpen={() => handlePinOpen(thread)}
                            onDrag={(client) => dragThread(thread, client)}
                            onDrop={(client) => void moveThread(thread, client)}
@@ -453,6 +518,23 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
                         position={popoverPosition(openedPage)}
                         isBusy={isBusy}
                         error={error}
+                        isUnread={openedThread ? isUnread(openedThread) : false}
+                        notice={notice}
+                        onToggleRead={(thread) =>
+                           isUnread(thread) ? markRead([thread]) : markUnread(thread)
+                        }
+                        onCopyLink={(thread) => void copyLink(thread)}
+                        onDelete={
+                           openedThread && canDelete(openedThread)
+                              ? () => setDeletingId(openedThread.id)
+                              : undefined
+                        }
+                        editorId={canWrite ? (data?.userId ?? null) : null}
+                        onEditMessage={(message, body) =>
+                           openedThread
+                              ? editMessage(openedThread.id, message.id, body)
+                              : Promise.resolve(false)
+                        }
                         onToggleStatus={(thread) => void toggleStatus(thread)}
                         onClose={() => setTarget(null)}
                      >
@@ -470,6 +552,20 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
                            <div className='comment-readonly-note'>登入後可回覆。</div>
                         )}
                      </CommentPopover>
+                  )}
+                  {deletingId && (
+                     <ConfirmModal
+                        title='刪除討論串'
+                        message='整串留言與回覆會永久刪除，無法復原。'
+                        confirmLabel='刪除'
+                        onConfirm={() => void deleteThread(deletingId)}
+                        onCancel={() => setDeletingId(null)}
+                     />
+                  )}
+                  {isLinkMissing && (
+                     <div className='comment-toast floating-surface' role='alert'>
+                        找不到連結指向的討論串，它可能已被刪除。
+                     </div>
                   )}
                   {error && !isPanelOpen && !openedPage && (
                      <div className='comment-toast floating-surface' role='alert'>
