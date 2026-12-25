@@ -16,7 +16,7 @@ Anyone with read access can see anchored discussion threads on a document's canv
 
 - The "新增留言 C" button (bottom toolbar; floating for a viewer), or the `C` key, arms the tool. Click the canvas, or press Enter to use the selected object or view centre. Escape disarms.
 - Canvas pins labeled "開啟討論串 N" open the thread popover (dialog "討論串"; "新增留言" while drafting). A pin does not open the list. Neither a pin nor a panel card changes the zoom; a second click closes the popover. A drag opens nothing.
-- The "新增留言 C" tool and the "留言討論" button in the collaboration bar open the "留言面板" list. It shows unresolved threads until "篩選留言" picks another filter.
+- The "新增留言 C" tool and the "留言討論" button in the collaboration bar open the "留言面板" list. Pressing the armed tool again (or `C`) closes it. It shows unresolved threads until "篩選留言" picks another filter.
 
 ## Driving it with Playwright
 

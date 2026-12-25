@@ -86,7 +86,9 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
       editor.setCurrentTool('select')
       setTarget(null)
       setIsHidden(false)
-      if (!isPlacing && window.matchMedia(ROOM_FOR_LIST).matches) setIsPanelOpen(true)
+      // Pressing the armed tool again puts it away together with the list.
+      if (isPlacing) setIsPanelOpen(false)
+      else if (window.matchMedia(ROOM_FOR_LIST).matches) setIsPanelOpen(true)
       setIsPlacing((value) => !value)
    }
    const toggleHidden = () => {

@@ -47,9 +47,19 @@ test('the bottom bar lines up, and the list fits the screen it opens on', async 
       await panel.locator('.thread-open').click()
       await expect.poll(async () => (await pin.boundingBox())?.x).toBeLessThan(list.x - 40)
 
-      // On a phone the list would cover the canvas, so the tool leaves it closed.
+      // The tool opens the list, and pressing it again closes both; so does its key.
       await page.getByRole('button', { name: '關閉討論串' }).click()
       await panel.getByRole('button', { name: '關閉留言面板' }).click()
+      for (const press of [() => tool.click(), () => page.keyboard.press('c')]) {
+         await press()
+         await expect(panel).toBeVisible()
+         await expect(tool).toHaveAttribute('aria-pressed', 'true')
+         await press()
+         await expect(panel).toHaveCount(0)
+         await expect(tool).toHaveAttribute('aria-pressed', 'false')
+      }
+
+      // On a phone the list would cover the canvas, so the tool leaves it closed.
       await page.setViewportSize({ width: 390, height: 800 })
       expect(await barShapes(page)).toBe(1)
       await tool.click()
