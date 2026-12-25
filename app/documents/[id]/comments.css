@@ -236,6 +236,7 @@
 }
 .comment-search {
    flex: 1;
+   min-width: 0;
    display: flex;
    align-items: center;
    gap: 7px;
@@ -348,4 +349,8 @@
    margin-right: 4px;
    border-radius: 50%;
    background: currentColor;
+}
+
+.side-panel.comment-panel {
+   width: min(264px, calc(100vw - 24px));
 }

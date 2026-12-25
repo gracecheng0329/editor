@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { registeredUser } from '../s1/sharing-fixtures'
 
-test('a pin toggles its thread without zooming, and the list keeps to open threads', async ({
+test('a pin toggles only its thread without zooming, and the list keeps to open threads', async ({
    browser,
 }) => {
    const owner = await registeredUser(true, 'Toggle owner')
@@ -49,6 +49,8 @@ test('a pin toggles its thread without zooming, and the list keeps to open threa
          'object',
       ])
 
+      await panel.getByRole('button', { name: '關閉留言面板' }).click()
+
       const pin = page.getByRole('button', { name: '開啟討論串 1' })
       const before = await pin.boundingBox()
       await pin.click()
@@ -56,8 +58,14 @@ test('a pin toggles its thread without zooming, and the list keeps to open threa
       // Longer than the camera animation, so that a zoom would have finished.
       await page.waitForTimeout(600)
       expect(await pin.boundingBox()).toEqual(before)
+      await expect(panel).toHaveCount(0)
+      await page.getByRole('button', { name: '留言討論' }).click()
       await expect(panel.locator('.thread-card')).toHaveCount(2)
       await expect(resolve).toHaveCount(1)
+      const panelBox = await panel.boundingBox()
+      const closeBox = await panel.getByRole('button', { name: '關閉留言面板' }).boundingBox()
+      if (!panelBox || !closeBox) throw new Error('Comment panel header is not visible')
+      expect(closeBox.x + closeBox.width).toBeLessThanOrEqual(panelBox.x + panelBox.width)
       await expect(panel.locator('.thread-card.selected .thread-resolve')).toBeVisible()
 
       await pin.click()
@@ -110,16 +118,6 @@ test('a pin toggles its thread without zooming, and the list keeps to open threa
       await panel.getByRole('button', { name: '篩選留言' }).click()
       await panel.getByRole('button', { name: '已解決' }).click()
       await expect(panel.locator('.thread-card')).toContainText('on the note')
-
-      // A pin on an object stays reachable where the list opens, too.
-      await pin.click()
-      await panel.getByRole('button', { name: '關閉留言面板' }).click()
-      await addNote(1150, 250)
-      await addComment(1170, 270, 'on the edge note')
-      const edgePin = page.getByRole('button', { name: '開啟討論串 3' })
-      await edgePin.click()
-      await expect(panel).toBeVisible()
-      await edgePin.click({ trial: true, timeout: 5_000 })
    } finally {
       await context.close()
       await owner.cleanup()

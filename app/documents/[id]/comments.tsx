@@ -29,7 +29,7 @@ type CommentTarget =
    | { kind: 'thread'; id: string; key: number }
    | { kind: 'draft'; anchor: NewCommentAnchor; key: number }
 
-const POPOVER = { width: 340, height: 420, gap: 26, top: 84, panel: 350 }
+const POPOVER = { width: 340, height: 420, gap: 26, top: 84, panel: 292 }
 
 export const DocumentComments = ({ documentId, shareToken, userName }: DocumentCommentsProps) => {
    const editor = useEditor()
@@ -83,6 +83,7 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
       editor.setCurrentTool('select')
       setTarget(null)
       setIsHidden(false)
+      if (!isPlacing) setIsPanelOpen(true)
       setIsPlacing((value) => !value)
    }
    const toggleHidden = () => {
@@ -301,16 +302,20 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
       )
       setMoving(null)
    }
-   const openThread = (thread: CommentThread) => {
+   const showThread = (thread: CommentThread) => {
       setError('')
       setIsPlacing(false)
-      setIsPanelOpen(true)
       setIsHidden(false)
       setTarget({ kind: 'thread', id: thread.id, key: ++draftKey.current })
       const { anchor } = thread
       if (anchor.type === 'object' && shapeIds.has(anchor.objectId)) {
          editor.select(anchor.objectId as TLShapeId)
       }
+   }
+   // A card can point anywhere on the page, so bring its anchor out from off screen or the list.
+   const openThread = (thread: CommentThread) => {
+      showThread(thread)
+      const { anchor } = thread
       const page = anchorPagePoint(editor, anchor, latestPoints.current.get(thread.id))
       const isUnderPanel =
          overlayPoint(editor, page).x > editor.getViewportScreenBounds().w - POPOVER.panel
@@ -318,10 +323,10 @@ export const DocumentComments = ({ documentId, shareToken, userName }: DocumentC
          editor.centerOnPoint(page, { animation: { duration: 200 } })
    }
 
-   // A second click on the open thread's pin closes it; the list stays.
+   // A pin opens only its thread. A second click closes it.
    const handlePinOpen = (thread: CommentThread) => {
       if (openedThread?.id === thread.id) setTarget(null)
-      else openThread(thread)
+      else showThread(thread)
    }
    const draftId = target?.kind === 'thread' ? target.id : 'new'
    const handleDraftChange = useCallback(
