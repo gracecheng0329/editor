@@ -84,6 +84,32 @@ export const CommentPopover = ({
    // Read during the first render, before the composer takes focus.
    const [opener] = useState(() => document.activeElement)
    const [editingId, setEditingId] = useState<string | null>(null)
+   // Where the reader dragged it. Closing forgets it, so it reopens beside its pin.
+   const [draggedTo, setDraggedTo] = useState<{ left: number; top: number } | null>(null)
+   const grab = useRef<{ x: number; y: number } | null>(null)
+   const handleDragStart = (event: React.PointerEvent<HTMLElement>) => {
+      const element = root.current
+      if (event.button !== 0 || !element) return
+      // The header's buttons and menu keep their own clicks.
+      if ((event.target as HTMLElement).closest('button, .comment-menu')) return
+      // Keeps focus where it is and stops the drag from selecting text.
+      event.preventDefault()
+      event.currentTarget.setPointerCapture(event.pointerId)
+      grab.current = {
+         x: event.clientX - element.offsetLeft,
+         y: event.clientY - element.offsetTop,
+      }
+   }
+   const handleDrag = (event: React.PointerEvent) => {
+      const element = root.current
+      const parent = element?.offsetParent
+      if (!grab.current || !element || !parent) return
+      const within = (value: number, max: number) => Math.max(0, Math.min(value, max))
+      setDraggedTo({
+         left: within(event.clientX - grab.current.x, parent.clientWidth - element.offsetWidth),
+         top: within(event.clientY - grab.current.y, parent.clientHeight - element.offsetHeight),
+      })
+   }
    const handleSave = async (message: CommentMessage, body: string) => {
       if (body !== message.body && !(await onEditMessage(message, body))) return
       // Another message may have been opened for editing while this one was saving.
@@ -112,12 +138,18 @@ export const CommentPopover = ({
          className='comment-popover floating-surface'
          role='dialog'
          aria-label={thread ? '討論串' : '新增留言'}
-         style={position}
+         style={draggedTo ?? position}
          onKeyDown={(event) => {
             if (event.key === 'Escape') onClose()
          }}
       >
-         <header>
+         <header
+            onPointerDown={handleDragStart}
+            onPointerMove={handleDrag}
+            onLostPointerCapture={() => {
+               grab.current = null
+            }}
+         >
             <h2>留言</h2>
             {thread && (
                <span className='thread-status'>

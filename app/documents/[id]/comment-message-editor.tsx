@@ -1,6 +1,8 @@
 'use client'
 
+import { Check, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { CommentInput } from './comment-input'
 
 type CommentMessageEditorProps = {
    initialBody: string
@@ -37,7 +39,7 @@ export const CommentMessageEditor = ({
    }
    return (
       <div className='message-editor'>
-         <textarea
+         <CommentInput
             ref={input}
             aria-label='編輯留言內容'
             value={body}
@@ -46,15 +48,29 @@ export const CommentMessageEditor = ({
             readOnly={isBusy}
             onChange={(event) => setBody(event.target.value)}
             onKeyDown={handleKeyDown}
+            isCompact
+            actions={
+               <>
+                  <button
+                     type='button'
+                     className='composer-cancel'
+                     aria-label='取消'
+                     onClick={onCancel}
+                  >
+                     <X size={17} />
+                  </button>
+                  <button
+                     type='button'
+                     className='composer-send'
+                     aria-label='儲存'
+                     disabled={!canSave}
+                     onClick={() => onSave(body.trim())}
+                  >
+                     <Check size={17} />
+                  </button>
+               </>
+            }
          />
-         <div>
-            <button type='button' onClick={onCancel}>
-               取消
-            </button>
-            <button type='button' disabled={!canSave} onClick={() => onSave(body.trim())}>
-               儲存
-            </button>
-         </div>
       </div>
    )
 }
