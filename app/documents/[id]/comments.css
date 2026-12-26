@@ -183,6 +183,11 @@
    font-size: 13px;
    line-height: 1.6;
 }
+@supports not (field-sizing: content) {
+   .comment-popover .comment-input textarea {
+      resize: vertical;
+   }
+}
 .comment-input-actions {
    display: flex;
    align-items: center;
@@ -190,14 +195,17 @@
    padding: 4px 8px;
    border-top: 1px solid #e9e5ef;
 }
-.composer-send {
-   margin-left: auto;
+.composer-send,
+.composer-cancel {
    width: 30px;
    height: 30px;
    display: inline-flex;
    align-items: center;
    justify-content: center;
    border-radius: 50%;
+}
+.composer-send {
+   margin-left: auto;
    background: #8653e8;
    color: #fff;
 }
@@ -383,21 +391,10 @@
    right: calc(100% + 4px);
    width: 120px;
 }
-/* Takes the room left in the row, so a long message wraps inside the popover. */
-.comment-popover .comment-message > div:not(.comment-menu) {
-   flex: 1;
-   min-width: 0;
-}
 .message-editor .comment-input {
    margin-top: 6px;
 }
 .composer-cancel {
-   width: 30px;
-   height: 30px;
-   display: inline-flex;
-   align-items: center;
-   justify-content: center;
-   border-radius: 50%;
    color: #77727e;
 }
 .composer-cancel:hover {
