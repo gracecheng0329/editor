@@ -7,6 +7,7 @@ import { CommentByline } from './comment-byline'
 import { CommentMenu } from './comment-menu'
 import { CommentMessageEditor } from './comment-message-editor'
 import type { CommentMessage, CommentThread } from './comment-types'
+import { useDragWithin } from './use-drag-within'
 
 const MessageBody = ({ message }: { message: CommentMessage }) => {
    const inline = message.mentions.filter((person) => message.body.includes(`@${person.name}`))
@@ -84,6 +85,8 @@ export const CommentPopover = ({
    // Read during the first render, before the composer takes focus.
    const [opener] = useState(() => document.activeElement)
    const [editingId, setEditingId] = useState<string | null>(null)
+   // Closing forgets where it was dragged, so it reopens beside its pin.
+   const { draggedTo, handleProps } = useDragWithin(root)
    const handleSave = async (message: CommentMessage, body: string) => {
       if (body !== message.body && !(await onEditMessage(message, body))) return
       // Another message may have been opened for editing while this one was saving.
@@ -112,12 +115,12 @@ export const CommentPopover = ({
          className='comment-popover floating-surface'
          role='dialog'
          aria-label={thread ? '討論串' : '新增留言'}
-         style={position}
+         style={draggedTo ?? position}
          onKeyDown={(event) => {
             if (event.key === 'Escape') onClose()
          }}
       >
-         <header>
+         <header {...handleProps}>
             <h2>留言</h2>
             {thread && (
                <span className='thread-status'>

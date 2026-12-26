@@ -4,6 +4,7 @@ import { ArrowUp, AtSign, Smile } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { CommentAvatar } from './comment-avatar'
+import { CommentInput } from './comment-input'
 
 type Person = { id: string; name: string }
 export type CommentDraft = { text: string; picked: Person[] }
@@ -140,19 +141,18 @@ export const CommentComposer = ({
 
    return (
       <form
-         className={`comment-composer ${hasText ? '' : 'is-empty'}`}
+         className='comment-composer'
          onSubmit={(event) => {
             event.preventDefault()
             void submit()
          }}
       >
          {userName && <CommentAvatar name={userName} id={self?.id} />}
-         <textarea
+         <CommentInput
             ref={textarea}
             aria-label='留言內容'
             placeholder={placeholder}
             maxLength={5000}
-            rows={hasText ? 2 : 1}
             value={draft}
             onKeyDown={handleKeyDown}
             onChange={(event) => {
@@ -164,73 +164,77 @@ export const CommentComposer = ({
                )
                setHighlight(0)
             }}
-         />
-         {isListOpen && (
-            <div className='mention-list' role='listbox' aria-label='提及參與者'>
-               {matches.map((person, index) => (
-                  <button
-                     type='button'
-                     role='option'
-                     aria-selected={index === highlight}
-                     key={person.id}
-                     // Keeps focus and the caret in the textarea.
-                     onMouseDown={(event) => event.preventDefault()}
-                     onClick={() => pick(person)}
-                  >
-                     {person.name}
-                     <small>{person.id.slice(0, 8)}</small>
-                  </button>
-               ))}
-               {!matches.length && <span>找不到參與者</span>}
-            </div>
-         )}
-         {isEmojiOpen && (
-            <div className='emoji-list'>
-               {EMOJIS.map((emoji) => (
-                  <button
-                     type='button'
-                     key={emoji}
-                     onClick={() => {
-                        insertAtCaret(emoji)
-                        setIsEmojiOpen(false)
-                     }}
-                  >
-                     {emoji}
-                  </button>
-               ))}
-            </div>
-         )}
-         <div className='composer-footer'>
-            {hasText && (
+            isCompact={!hasText}
+            actions={
                <>
+                  {hasText && (
+                     <>
+                        <button
+                           type='button'
+                           className='icon-button'
+                           aria-label='插入表情符號'
+                           aria-expanded={isEmojiOpen}
+                           onClick={() => setIsEmojiOpen((open) => !open)}
+                        >
+                           <Smile size={17} />
+                        </button>
+                        <button
+                           type='button'
+                           className='icon-button'
+                           aria-label='標記人名'
+                           onClick={handleMentionButton}
+                        >
+                           <AtSign size={17} />
+                        </button>
+                     </>
+                  )}
                   <button
-                     type='button'
-                     className='icon-button'
-                     aria-label='插入表情符號'
-                     aria-expanded={isEmojiOpen}
-                     onClick={() => setIsEmojiOpen((open) => !open)}
+                     type='submit'
+                     className='composer-send'
+                     aria-label='送出留言'
+                     disabled={!draft.trim() || isBusy}
                   >
-                     <Smile size={17} />
-                  </button>
-                  <button
-                     type='button'
-                     className='icon-button'
-                     aria-label='標記人名'
-                     onClick={handleMentionButton}
-                  >
-                     <AtSign size={17} />
+                     <ArrowUp size={17} />
                   </button>
                </>
+            }
+         >
+            {isListOpen && (
+               <div className='mention-list' role='listbox' aria-label='提及參與者'>
+                  {matches.map((person, index) => (
+                     <button
+                        type='button'
+                        role='option'
+                        aria-selected={index === highlight}
+                        key={person.id}
+                        // Keeps focus and the caret in the textarea.
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => pick(person)}
+                     >
+                        {person.name}
+                        <small>{person.id.slice(0, 8)}</small>
+                     </button>
+                  ))}
+                  {!matches.length && <span>找不到參與者</span>}
+               </div>
             )}
-            <button
-               type='submit'
-               className='composer-send'
-               aria-label='送出留言'
-               disabled={!draft.trim() || isBusy}
-            >
-               <ArrowUp size={17} />
-            </button>
-         </div>
+            {isEmojiOpen && (
+               <div className='emoji-list'>
+                  {EMOJIS.map((emoji) => (
+                     <button
+                        type='button'
+                        key={emoji}
+                        onClick={() => {
+                           insertAtCaret(emoji)
+                           setIsEmojiOpen(false)
+                        }}
+                     >
+                        {emoji}
+                     </button>
+                  ))}
+               </div>
+            )}
+         </CommentInput>
       </form>
    )
 }
