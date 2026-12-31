@@ -14,8 +14,11 @@ test('formal documents use the shared FigJam workspace with real synchronization
    await expect(alice.getByText('本機模式', { exact: true })).toHaveCount(0)
    await expect(alice.getByLabel('文件標題', { exact: true })).toHaveValue('Collaboration')
    await alice.getByLabel('文件標題', { exact: true }).fill('Shared workspace')
-   await alice.getByRole('button', { name: '儲存標題', exact: true }).click()
-   await expect(alice.getByText('標題已儲存。', { exact: true })).toBeVisible()
+   const aliceRenamed = alice.waitForResponse(
+      (response) => response.request().method() === 'PATCH' && response.ok(),
+   )
+   await alice.getByLabel('文件標題', { exact: true }).press('Enter')
+   await aliceRenamed
    await alice.getByRole('button', { name: '服務 API 與應用程式' }).click()
    await expect(bob.locator('.architecture-node').filter({ hasText: '服務' })).toBeVisible({
       timeout: 2000,
@@ -51,9 +54,18 @@ test('document metadata and access remain available when canvas authentication f
    )
    await alice.reload()
    await expect(alice.getByText('同步連線失敗，請重試。', { exact: true })).toBeVisible()
+   await alice.getByLabel('文件標題', { exact: true }).fill('Saved with Enter')
+   const savedByEnter = alice.waitForResponse(
+      (response) => response.request().method() === 'PATCH' && response.ok(),
+   )
+   await alice.getByLabel('文件標題', { exact: true }).press('Enter')
+   await savedByEnter
    await alice.getByLabel('文件標題', { exact: true }).fill('Metadata remains available')
-   await alice.getByRole('button', { name: '儲存標題', exact: true }).click()
-   await expect(alice.getByLabel('標題儲存結果')).toHaveText('標題已儲存。')
+   const savedByBlur = alice.waitForResponse(
+      (response) => response.request().method() === 'PATCH' && response.ok(),
+   )
+   await alice.getByLabel('文件標題', { exact: true }).blur()
+   await savedByBlur
    await alice.getByRole('button', { name: '分享', exact: true }).click()
    await expect(alice.getByLabel('文件存取設定')).toBeVisible()
    await alice.getByRole('button', { name: '關閉對話框', exact: true }).click()

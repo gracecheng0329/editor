@@ -39,11 +39,23 @@ test('validated AI diagram inserts native bound shapes and one undo removes the 
                         ? [
                              { id: 'client', label: 'Web 客戶端', x: 0, y: 0, kind: 'client' },
                              { id: 'service', label: '訂單 API', x: 260, y: 0, kind: 'service' },
-                             { id: 'database', label: '訂單資料庫', x: 520, y: 0, kind: 'database' },
+                             {
+                                id: 'database',
+                                label: '訂單資料庫',
+                                x: 520,
+                                y: 0,
+                                kind: 'database',
+                             },
                           ]
                         : [
                              { id: 'start', label: '開始', x: 0, y: 0, shape: 'ellipse' },
-                             { id: 'decision', label: '是否通過？', x: 240, y: 0, shape: 'diamond' },
+                             {
+                                id: 'decision',
+                                label: '是否通過？',
+                                x: 240,
+                                y: 0,
+                                shape: 'diamond',
+                             },
                           ],
                      edges: architecture
                         ? [
@@ -87,7 +99,9 @@ test('validated AI diagram inserts native bound shapes and one undo removes the 
    await expect(alice.getByLabel('畫布連線')).toContainText('訂單 API')
 })
 
-test('streamed AI text becomes an editable native canvas shape', async ({ participants: { alice } }) => {
+test('streamed AI text becomes an editable native canvas shape', async ({
+   participants: { alice },
+}) => {
    await alice.route('**/ai/chat', async (route) => {
       if (route.request().method() === 'GET')
          await route.fulfill({ json: { conversation: null, messages: [] } })
@@ -124,4 +138,83 @@ test('streamed AI text becomes an editable native canvas shape', async ({ partic
    await expect(alice.getByText('先驗證輸入，再儲存資料。').first()).toBeVisible()
    await alice.getByRole('button', { name: '插入畫布' }).click()
    await expect(alice.getByLabel('畫布文字')).toContainText('先驗證輸入，再儲存資料。')
+})
+
+test.describe('AI chat session', () => {
+   test.use({ objectPanel: false })
+
+   test('AI chat starts empty on each opening and drops the previous conversation before sending', async ({
+      participants: { alice },
+   }) => {
+      const calls: string[] = []
+      await alice.route('**/ai/chat', async (route) => {
+         calls.push(route.request().method())
+         if (route.request().method() === 'GET')
+            await route.fulfill({
+               json: {
+                  conversation: null,
+                  messages: [
+                     {
+                        id: 'old',
+                        role: 'user',
+                        content: '上次的訊息',
+                        mode: 'text',
+                        createdAt: '',
+                     },
+                  ],
+               },
+            })
+         else await route.fulfill({ status: 204 })
+      })
+      await alice.route('**/ai/generate', async (route) => {
+         calls.push('generate')
+         await route.fulfill({
+            json: {
+               message: {
+                  id: `reply-${calls.length}`,
+                  role: 'assistant',
+                  content: '收到',
+                  mode: 'auto',
+                  createdAt: '',
+               },
+            },
+         })
+      })
+      const launcher = alice.getByRole('button', { name: '開啟 AI 助理' })
+      const panel = alice.getByRole('complementary', { name: 'AI 助理' })
+      const send = async (text: string) => {
+         await alice.getByLabel('AI 訊息').fill(text)
+         await alice.getByRole('button', { name: '送出' }).click()
+         await expect(panel.getByRole('article').getByText(text)).toBeVisible()
+         await expect(alice.getByRole('button', { name: '停止' })).toHaveCount(0)
+      }
+
+      await launcher.click()
+      await expect(
+         panel.getByRole('button', { name: '畫一個簡單的三層式網頁服務架構' }),
+      ).toBeVisible()
+      await send('第一則')
+      await send('第二則')
+      expect(calls).toEqual(['DELETE', 'generate', 'generate'])
+
+      await alice.getByRole('button', { name: '關閉 AI 助理' }).click()
+      await launcher.click()
+      await expect(panel.getByRole('article')).toHaveCount(0)
+      await send('重開之後')
+      expect(calls).toEqual(['DELETE', 'generate', 'generate', 'DELETE', 'generate'])
+
+      await alice.reload()
+      await launcher.click()
+      await expect(panel.getByRole('article')).toHaveCount(0)
+      await send('重新開始')
+      expect(calls).toEqual([
+         'DELETE',
+         'generate',
+         'generate',
+         'DELETE',
+         'generate',
+         'DELETE',
+         'generate',
+      ])
+   })
 })
