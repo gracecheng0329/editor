@@ -14,7 +14,7 @@ A logged-in user creates, lists, opens, and renames private architecture documen
 - Visit `/documents` while signed in.
 - Fill the "新文件標題" field and choose "建立文件".
 - Choose a document's link (its title text) from the list.
-- From inside a document, the owner edits the title input in the header and chooses "儲存標題".
+- From inside a document, the owner edits the title input in the header; it saves on Enter or when focus leaves the input.
 
 ## Driving it with Playwright
 
@@ -27,7 +27,7 @@ Preconditions:
 - **List (empty state).** Go to `/documents`. `await page.goto('http://127.0.0.1:3108/documents')`. The page shows "尚無文件，建立第一份文件開始吧。" and the "新文件標題" input.
 - **Create.** Fill the title and submit. `await page.getByLabel('新文件標題').fill('Verify proof doc')` then `await page.getByRole('button', { name: '建立文件' }).click()`. A link named `Verify proof doc` appears in the list within ~2s (`await page.getByRole('link', { name: /Verify proof doc/ }).waitFor()`).
 - **Open.** Choose the new link. `await page.getByRole('link', { name: /Verify proof doc/ }).click()`. The URL becomes `/documents/<id>` and `.tl-canvas` becomes visible (`await page.locator('.tl-canvas').first().waitFor({ state: 'visible' })`) — this is the formal canvas, not the `/prototype` demo.
-- **Rename.** Edit the header title input (it's the only text input with an aria-label of "文件標題" when the role is owner) and save. `await page.getByLabel('文件標題').fill('Verify proof doc (renamed)')` then `await page.getByRole('button', { name: '儲存標題' }).click()`. An `output` labeled "標題儲存結果" reads "標題已儲存。".
+- **Rename.** Edit the header title input (it's the only text input with an aria-label of "文件標題" when the role is owner) and press Enter (clicking elsewhere also saves). `await page.getByLabel('文件標題').fill('Verify proof doc (renamed)')` then `await page.getByLabel('文件標題').press('Enter')`. There is no success message; wait for the `PATCH /api/documents/<id>` response.
 - **Confirm persistence.** Reload and recheck the title. `await page.reload()`; the header still reads `Verify proof doc (renamed)`.
 - **Proof.** `await page.screenshot({ path: '.claude/skills/verify/artifacts/auth-and-documents-canvas.png' })` after the rename confirms.
 

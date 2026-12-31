@@ -14,7 +14,6 @@ export const DocumentShell = ({ id, userName }: DocumentShellProps) => {
    const [document, setDocument] = useState<DocumentAccess | null>(null)
    const [title, setTitle] = useState('')
    const [error, setError] = useState('')
-   const [isSaved, setIsSaved] = useState(false)
    const [isSharing, setIsSharing] = useState(false)
    const [isSaving, setIsSaving] = useState(false)
    const startRequest = useLatestRequest()
@@ -53,12 +52,11 @@ export const DocumentShell = ({ id, userName }: DocumentShellProps) => {
    useEffect(() => {
       void Promise.resolve().then(load)
    }, [load])
-   const handleRename = async (event: React.FormEvent) => {
-      event.preventDefault()
+   const handleRename = async () => {
       if (isSaving) return
-      setIsSaving(true)
-      setIsSaved(false)
       setError('')
+      if (title === document?.title) return
+      setIsSaving(true)
       try {
          const response = await fetch(`/api/documents/${encodeURIComponent(id)}`, {
             method: 'PATCH',
@@ -73,7 +71,6 @@ export const DocumentShell = ({ id, userName }: DocumentShellProps) => {
          const savedTitle = readDocumentTitle(result)
          setDocument({ title: savedTitle, role: 'owner' })
          setTitle(savedTitle)
-         setIsSaved(true)
       } catch {
          setError('儲存失敗，請再試一次。')
       } finally {
@@ -112,33 +109,23 @@ export const DocumentShell = ({ id, userName }: DocumentShellProps) => {
                heading: (
                   <div className='document-heading'>
                      {document.role === 'owner' ? (
-                        <form onSubmit={handleRename} className='workspace-title-form'>
-                           <input
-                              aria-label='文件標題'
-                              value={title}
-                              maxLength={200}
-                              onChange={(event) => {
-                                 setTitle(event.target.value)
-                                 setIsSaved(false)
-                              }}
-                           />
-                           <button
-                              type='submit'
-                              aria-label='儲存標題'
-                              title='儲存標題'
-                              disabled={isSaving || title === document.title}
-                           >
-                              儲存
-                           </button>
-                        </form>
+                        <input
+                           className='document-title-input'
+                           aria-label='文件標題'
+                           value={title}
+                           maxLength={200}
+                           readOnly={isSaving}
+                           onChange={(event) => setTitle(event.target.value)}
+                           onBlur={() => void handleRename()}
+                           onKeyDown={(event) => {
+                              // 229 is Safari's Enter that only confirms an IME candidate.
+                              if (event.nativeEvent.isComposing || event.keyCode === 229) return
+                              if (event.key === 'Enter') event.currentTarget.blur()
+                           }}
+                        />
                      ) : (
                         <h1>{document.title}</h1>
                      )}
-                     <span>
-                        <span>{document.role === 'owner' ? '擁有者' : '編輯者'}</span> ·
-                        私密協作文件
-                     </span>
-                     {isSaved && <output aria-label='標題儲存結果'>標題已儲存。</output>}
                      {error && <p role='alert'>{error}</p>}
                   </div>
                ),

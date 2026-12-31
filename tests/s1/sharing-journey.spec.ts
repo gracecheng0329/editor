@@ -35,7 +35,7 @@ test('owner invites an editor and shares with an anonymous viewer through separa
          ownerPage.getByRole('link', { name: 'Shared browser architecture' }).click(),
       ])
       expect(ownerRead.status()).toBe(200)
-      await expect(ownerPage.getByText('擁有者', { exact: true })).toBeVisible()
+      await expect(ownerPage.getByLabel('文件標題', { exact: true })).toBeVisible()
       const docURL = ownerPage.url()
       await ownerPage.getByRole('button', { name: '文件選單', exact: true }).click()
       await expect(ownerPage.locator('.account-actions:visible')).toHaveText(
@@ -59,8 +59,10 @@ test('owner invites an editor and shares with an anonymous viewer through separa
       await ownerPage.getByRole('button', { name: '關閉對話框', exact: true }).click()
       await editorPage.reload()
       await editorPage.getByRole('link', { name: 'Shared browser architecture' }).click()
-      await expect(editorPage.getByText('編輯者', { exact: true })).toBeVisible()
-      await expect(editorPage.getByRole('button', { name: '儲存標題' })).toHaveCount(0)
+      await expect(
+         editorPage.getByRole('heading', { name: 'Shared browser architecture' }),
+      ).toBeVisible()
+      await expect(editorPage.getByLabel('文件標題', { exact: true })).toHaveCount(0)
       await expect(editorPage.getByRole('button', { name: '授予編輯資格' })).toHaveCount(0)
       await ownerPage.getByRole('button', { name: '分享', exact: true }).click()
       await ownerPage.getByRole('button', { name: '啟用觀看連結' }).click()
@@ -74,7 +76,7 @@ test('owner invites an editor and shares with an anonymous viewer through separa
          viewer.getByRole('heading', { name: 'Shared browser architecture' }),
       ).toBeVisible()
       await expect(viewer.getByText('觀看者・唯讀', { exact: true })).toBeVisible()
-      await expect(viewer.getByRole('button', { name: '儲存標題' })).toHaveCount(0)
+      await expect(viewer.getByLabel('文件標題', { exact: true })).toHaveCount(0)
       await ownerPage.getByRole('button', { name: '分享', exact: true }).click()
       await ownerPage.getByRole('button', { name: '撤銷編輯資格' }).click()
       await expect(

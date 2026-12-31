@@ -198,6 +198,11 @@ kbd {
    background: none;
    outline-offset: 2px;
 }
+.document-heading input.document-title-input {
+   border: 0;
+   outline: 0;
+   background: #fff;
+}
 .document-heading > span {
    font-size: 10px;
    color: #a49eaa;
@@ -1886,23 +1891,9 @@ kbd {
    height: 100dvh;
    overflow: hidden;
 }
-.workspace-title-form {
-   display: flex;
-   align-items: center;
-   gap: 6px;
-}
-.workspace-title-form button {
-   font-size: 11px;
-   color: #8653e8;
-   white-space: nowrap;
-}
 .document-heading h1 {
    margin: 0;
    font-size: 14px;
-}
-.document-heading > output {
-   font-size: 10px;
-   color: #41795b;
 }
 .workspace-sync-status {
    display: grid;

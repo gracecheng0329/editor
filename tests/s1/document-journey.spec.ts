@@ -61,8 +61,11 @@ test('owner creates, reopens and renames a private document, then logout rejects
       const id = documentURL.split('/').at(-1)
       assert(id, 'Expected a document ID in the URL')
       await page.getByLabel('文件標題', { exact: true }).fill('Saved architecture')
-      await page.getByRole('button', { name: '儲存標題' }).click()
-      await expect(page.getByLabel('標題儲存結果', { exact: true })).toHaveText('標題已儲存。')
+      const pageRenamed = page.waitForResponse(
+         (response) => response.request().method() === 'PATCH' && response.ok(),
+      )
+      await page.getByLabel('文件標題', { exact: true }).press('Enter')
+      await pageRenamed
       await page.reload()
       await expect(page.getByLabel('文件標題', { exact: true })).toHaveValue('Saved architecture')
       await page.getByRole('button', { name: '文件選單', exact: true }).click()
