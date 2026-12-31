@@ -54,12 +54,18 @@ test('document metadata and access remain available when canvas authentication f
    )
    await alice.reload()
    await expect(alice.getByText('同步連線失敗，請重試。', { exact: true })).toBeVisible()
-   await alice.getByLabel('文件標題', { exact: true }).fill('Metadata remains available')
-   const aliceRenamed = alice.waitForResponse(
+   await alice.getByLabel('文件標題', { exact: true }).fill('Saved with Enter')
+   const savedByEnter = alice.waitForResponse(
       (response) => response.request().method() === 'PATCH' && response.ok(),
    )
    await alice.getByLabel('文件標題', { exact: true }).press('Enter')
-   await aliceRenamed
+   await savedByEnter
+   await alice.getByLabel('文件標題', { exact: true }).fill('Metadata remains available')
+   const savedByBlur = alice.waitForResponse(
+      (response) => response.request().method() === 'PATCH' && response.ok(),
+   )
+   await alice.getByLabel('文件標題', { exact: true }).blur()
+   await savedByBlur
    await alice.getByRole('button', { name: '分享', exact: true }).click()
    await expect(alice.getByLabel('文件存取設定')).toBeVisible()
    await alice.getByRole('button', { name: '關閉對話框', exact: true }).click()

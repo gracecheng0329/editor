@@ -36,16 +36,17 @@ const languages = [
    { value: 'English', label: 'English' },
    { value: '日本語', label: '日本語' },
 ]
-// Matches .ai-chat-launcher in globals.css.
-const launcherSize = 68
+// The breakpoint and both sizes match .ai-chat-launcher in globals.css.
+const isNarrowScreen = () => window.matchMedia('(max-width: 600px)').matches
+const launcherSize = () => (isNarrowScreen() ? 56 : 68)
 const clamp = (position: Position) => ({
-   x: Math.max(8, Math.min(position.x, window.innerWidth - launcherSize - 8)),
-   y: Math.max(8, Math.min(position.y, window.innerHeight - launcherSize - 8)),
+   x: Math.max(8, Math.min(position.x, window.innerWidth - launcherSize() - 8)),
+   y: Math.max(8, Math.min(position.y, window.innerHeight - launcherSize() - 8)),
 })
 const defaultPosition = () => ({
-   x: window.innerWidth - launcherSize - 24,
-   // Clears the zoom controls in the bottom-right corner.
-   y: window.innerHeight - launcherSize - 100,
+   x: window.innerWidth - launcherSize() - 24,
+   // Clears the zoom controls, and on narrow screens the toolbar above them.
+   y: window.innerHeight - launcherSize() - (isNarrowScreen() ? 140 : 100),
 })
 
 const WandIcon = () => (
