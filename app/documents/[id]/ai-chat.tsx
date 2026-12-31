@@ -36,10 +36,30 @@ const languages = [
    { value: 'English', label: 'English' },
    { value: '日本語', label: '日本語' },
 ]
+// Matches .ai-chat-launcher in globals.css.
+const launcherSize = 68
 const clamp = (position: Position) => ({
-   x: Math.max(8, Math.min(position.x, window.innerWidth - 60)),
-   y: Math.max(8, Math.min(position.y, window.innerHeight - 60)),
+   x: Math.max(8, Math.min(position.x, window.innerWidth - launcherSize - 8)),
+   y: Math.max(8, Math.min(position.y, window.innerHeight - launcherSize - 8)),
 })
+const defaultPosition = () => ({
+   x: window.innerWidth - launcherSize - 24,
+   // Clears the zoom controls in the bottom-right corner.
+   y: window.innerHeight - launcherSize - 100,
+})
+
+const WandIcon = () => (
+   <svg width='56' height='56' viewBox='0 0 64 64' aria-hidden='true'>
+      <circle cx='32' cy='32' r='31' fill='#fff' stroke='currentColor' strokeWidth='1.5' />
+      <path d='M18 46 36 28' stroke='currentColor' strokeWidth='7' strokeLinecap='round' />
+      <path d='m34 30 4-4' stroke='#e9dfff' strokeWidth='7' strokeLinecap='round' />
+      <g fill='currentColor'>
+         <path d='M44 9q1.8 8.2 10 10-8.2 1.8-10 10-1.8-8.2-10-10 8.2-1.8 10-10Z' />
+         <path d='M23 17q.9 4.1 5 5-4.1.9-5 5-.9-4.1-5-5 4.1-.9 5-5Z' />
+         <path d='M46 35q.9 4.1 5 5-4.1.9-5 5-.9-4.1-5-5 4.1-.9 5-5Z' />
+      </g>
+   </svg>
+)
 
 export const AiChat = ({ documentId }: { documentId: string }) => {
    const editor = useEditor()
@@ -53,13 +73,14 @@ export const AiChat = ({ documentId }: { documentId: string }) => {
    const [pending, setPending] = useState(false)
    const [position, setPosition] = useState<Position>({ x: 0, y: 0 })
    const abort = useRef<AbortController | null>(null)
-   const historyAbort = useRef<AbortController | null>(null)
+   // Each opening of the panel is a new conversation: the stored one is cleared before its first send.
+   const hasCleared = useRef(false)
    const epoch = useRef(0)
    const latestPosition = useRef(position)
    const drag = useRef<{ start: Position; point: Position; moved: boolean } | null>(null)
    const launcher = useRef<HTMLButtonElement>(null)
    useEffect(() => {
-      let initial = { x: window.innerWidth - 76, y: window.innerHeight - 76 }
+      let initial = defaultPosition()
       try {
          const parsed: unknown = JSON.parse(localStorage.getItem(positionKey) ?? 'null')
          if (
@@ -83,8 +104,7 @@ export const AiChat = ({ documentId }: { documentId: string }) => {
       epoch.current += 1
       abort.current?.abort()
       abort.current = null
-      historyAbort.current?.abort()
-      historyAbort.current = null
+      hasCleared.current = false
       setPending(false)
       setMessages([])
       setInput('')
@@ -92,36 +112,12 @@ export const AiChat = ({ documentId }: { documentId: string }) => {
       return () => {
          abort.current?.abort()
       }
-   }, [documentId])
+   }, [documentId, open])
    useEffect(() => {
       const resize = () => setPosition((current) => clamp(current))
       window.addEventListener('resize', resize)
       return () => window.removeEventListener('resize', resize)
    }, [])
-   useEffect(() => {
-      if (!open) return
-      const requestEpoch = epoch.current
-      const controller = new AbortController()
-      historyAbort.current?.abort()
-      historyAbort.current = controller
-      fetch(endpoint(documentId), { signal: controller.signal, cache: 'no-store' })
-         .then(async (response) => {
-            if (!response.ok) throw new Error('無法載入 AI 對話')
-            return response.json()
-         })
-         .then((result: { messages?: Message[] }) => {
-            if (epoch.current === requestEpoch && !controller.signal.aborted)
-               setMessages(result.messages ?? [])
-         })
-         .catch(() => {
-            if (!controller.signal.aborted && epoch.current === requestEpoch)
-               setError('無法載入 AI 對話。')
-         })
-      return () => {
-         controller.abort()
-         if (historyAbort.current === controller) historyAbort.current = null
-      }
-   }, [documentId, open])
    const markInserted = async (
       targetDocumentId: string,
       artifactId: string,
@@ -200,8 +196,6 @@ export const AiChat = ({ documentId }: { documentId: string }) => {
       }
       const controller = new AbortController()
       const requestEpoch = epoch.current
-      historyAbort.current?.abort()
-      historyAbort.current = null
       abort.current = controller
       setPending(true)
       const body = {
@@ -224,6 +218,14 @@ export const AiChat = ({ documentId }: { documentId: string }) => {
       setInput('')
       let receivedResult = false
       try {
+         if (!hasCleared.current) {
+            const cleared = await fetch(endpoint(documentId), {
+               method: 'DELETE',
+               signal: controller.signal,
+            })
+            if (!cleared.ok) throw new Error('無法開始新的 AI 對話，請重試。')
+            hasCleared.current = true
+         }
          const response = await fetch(
             `/api/documents/${encodeURIComponent(documentId)}/ai/generate`,
             {
@@ -375,7 +377,7 @@ export const AiChat = ({ documentId }: { documentId: string }) => {
                }}
                onKeyDown={(event) => {
                   if (event.key === 'Home') {
-                     const next = clamp({ x: window.innerWidth - 76, y: window.innerHeight - 76 })
+                     const next = clamp(defaultPosition())
                      setPosition(next)
                      latestPosition.current = next
                      try {
@@ -384,7 +386,7 @@ export const AiChat = ({ documentId }: { documentId: string }) => {
                   }
                }}
             >
-               <Sparkles size={22} />
+               <WandIcon />
             </button>
          )}
          {open && (

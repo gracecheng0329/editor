@@ -2049,8 +2049,8 @@ kbd {
 .ai-chat-launcher {
    position: fixed;
    z-index: 401;
-   width: 52px;
-   height: 52px;
+   width: 68px;
+   height: 68px;
    border: 0;
    border-radius: 50%;
    color: var(--purple);
@@ -2214,7 +2214,7 @@ kbd {
       border-radius: 12px;
    }
    .ai-chat-launcher {
-      width: 48px;
-      height: 48px;
+      width: 56px;
+      height: 56px;
    }
 }
